@@ -123,3 +123,30 @@ func TestALanguageThatHangsAsItPlays(t *testing.T) {
 		}
 	}
 }
+
+// A reader that is closed as it hangs is closed at once: who closes it does not wait
+// for the time that the question had, and the question ends too.
+func TestClosingAReaderThatHangs(t *testing.T) {
+	r := open(t, module(t, "bad", ".bad"), Options{Answer: time.Minute})
+	p := player{modwire.Asked{Ask: r.ask}, r}
+	if _, err := p.Run(lang.Run{Code: "hang"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Until(3, 0); err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan error, 1)
+	go func() { _, err := p.Until(3.25, 0); ended <- err }()
+	time.Sleep(200 * time.Millisecond) // it is at it
+	start := time.Now()
+	r.Close()
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("closing it took %v", took)
+	}
+	if err := <-ended; err == nil {
+		t.Error("the question was answered")
+	}
+	if _, err := p.Until(3.5, 0); err == nil {
+		t.Error("closed, it answers")
+	}
+}

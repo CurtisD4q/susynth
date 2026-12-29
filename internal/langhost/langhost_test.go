@@ -338,6 +338,30 @@ func TestClosingAFrozenHelper(t *testing.T) {
 	}
 }
 
+// A copy that is closed as its language is at a question is closed at once, and the helper, which
+// gives up when it is told to, goes on for the others: past the time that the question had.
+func TestClosingACopyAtAQuestion(t *testing.T) {
+	h, starts, _ := host(t)
+	const has = 2 * time.Second
+	r, other := reader(t, h, has), reader(t, h, time.Minute)
+	got := make(chan lang.Reading, 1)
+	go func() { got <- r.Read("# SLOW") }()
+	time.Sleep(300 * time.Millisecond)
+	start := time.Now()
+	r.Close()
+	if took := time.Since(start); took > time.Second {
+		t.Errorf("closing it took %v", took)
+	}
+	if x := <-got; len(x.Mistakes) != 1 {
+		t.Errorf("%+v", x)
+	}
+	time.Sleep(has + 2*time.Second)
+	good(t, other, "tempo 96\n\nlead:\n  play 60\n  rest 1\n")
+	if starts.Load() != 1 {
+		t.Errorf("the helper was started %d times", starts.Load())
+	}
+}
+
 // Where there is no helper, or what there is is none, that is said, and tried
 // again when it is next asked for.
 func TestAHelperThatDoesNotStart(t *testing.T) {

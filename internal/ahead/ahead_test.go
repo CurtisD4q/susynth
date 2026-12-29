@@ -507,3 +507,31 @@ func TestANewStartBeginsAfterWhatWasGiven(t *testing.T) {
 		t.Errorf("%d notes in a second, want 100", len(at))
 	}
 }
+
+// A Player is closed at once though its language hangs, and it is not started again.
+func TestClosingWhileTheLanguageHangs(t *testing.T) {
+	hang, asked := make(chan struct{}), make(chan struct{}, 1)
+	defer close(hang)
+	var opened atomic.Int32
+	open := func() (lang.NotePlayer, io.Closer, error) {
+		opened.Add(1)
+		return &stub{until: func(float64, int) (lang.Given, error) {
+			asked <- struct{}{}
+			<-hang
+			return lang.Given{}, nil
+		}}, nil, nil
+	}
+	x, err := Engine(open, Options{Limit: time.Minute}).Start(lang.Options{SampleRate: rate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := x.Update("anything"); err != nil {
+		t.Fatal(err)
+	}
+	<-asked
+	start := time.Now()
+	x.Close()
+	if took := time.Since(start); took > 10*time.Second || opened.Load() != 1 {
+		t.Errorf("closing it took %v, and it was opened %d times", took, opened.Load())
+	}
+}
