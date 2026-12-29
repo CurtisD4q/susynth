@@ -20,6 +20,7 @@
 //   - Too many notes. No block is given more than MostInBlock, and no more
 //     than Kept are held: the rest are left out. A language that answers
 //     short (lang.Given.UpTo) is asked again from there.
+//   - What a set sends (sends.go): it goes at its moment, and only so much of it.
 //   - A language that does not answer. Rendering never waits for it longer
 //     than Options.Wait. Past Options.Limit it is taken for hung: it is
 //     started again and given its set from the moment that has come, and
@@ -254,6 +255,8 @@ type Player struct {
 	effects map[int64]string // the effects that are open, and the part each is of
 	dried   map[int]bool     // the lines whose notes were said to go by one
 
+	sending // what the set sends, mu's too (sends.go)
+
 	// holdTo is until when a set that starts from silence is waited for, its
 	// clock where it is (zero: none is). mu's too.
 	holdTo time.Time
@@ -369,7 +372,7 @@ func (p *Player) run(code string, set, era int) (wrong []lang.Mistake, at float6
 	}
 	p.mu.Unlock()
 	run := p.named(lang.Run{Code: code, At: at, Tempo: tempo})
-	wrong, err = within(p.o.Limit+runner.Longer(len(code)), func() ([]lang.Mistake, error) { return np.Run(run) })
+	wrong, err = within(p.done, p.o.Limit+runner.Longer(len(code)), func() ([]lang.Mistake, error) { return np.Run(run) })
 	taken := err == nil && !slices.ContainsFunc(wrong, func(m lang.Mistake) bool { return !m.Warning })
 	switch {
 	case another && taken:
@@ -399,8 +402,9 @@ func (p *Player) run(code string, set, era int) (wrong []lang.Mistake, at float6
 
 // within is what f gives, or ErrHung if it takes longer than the limit.
 // What still runs then is left to end by itself: the language it asks is
-// let go.
-func within[T any](limit time.Duration, f func() (T, error)) (T, error) {
+// let go. So it is where done is closed, which is the Player's end: nobody waits
+// for a language then.
+func within[T any](done <-chan struct{}, limit time.Duration, f func() (T, error)) (T, error) {
 	type answer struct {
 		v   T
 		err error
@@ -416,9 +420,10 @@ func within[T any](limit time.Duration, f func() (T, error)) (T, error) {
 	case a := <-got:
 		return a.v, a.err
 	case <-t.C:
-		var none T
-		return none, ErrHung
+	case <-done:
 	}
+	var none T
+	return none, ErrHung
 }
 
 func (p *Player) now() float64 { return float64(p.clock) / p.rate }
@@ -519,10 +524,10 @@ func (p *Player) took(code string, set, era int) {
 		}
 		p.code, p.parts, p.hung, p.stopped, p.counts.Stopped = code, parts, 0, false, false
 		p.sets++
-		p.codeSet, p.slowSaid, p.dried = set, false, nil
+		p.codeSet, p.slowSaid, p.dried, p.sentSaid = set, false, nil, nil
 	}
 	if code == "" { // nothing plays now
-		p.forget(take)
+		p.forget(func() { p.owe(); take() })
 		return
 	}
 	p.mu.Lock()
@@ -683,7 +688,7 @@ func (p *Player) askOnce() (more bool) {
 	if np == nil {
 		return false
 	}
-	given, err := within(limit, func() (lang.Given, error) { return np.Until(want, room) })
+	given, err := within(p.done, limit, func() (lang.Given, error) { return np.Until(want, room) })
 	p.mu.Lock()
 	if p.era != era { // told to forget it all meanwhile: these are of before
 		p.mu.Unlock()
@@ -703,12 +708,15 @@ func (p *Player) askOnce() (more bool) {
 			sounded = append(sounded, ev)
 			continue
 		}
-		if len(p.queue) >= Kept {
+		d := due{Event: ev, sounded: p.sounds(ev)}
+		if ev.Sends() && !p.sends(&d) {
+			continue
+		}
+		if len(p.queue) >= Kept && !d.owed {
 			p.counts.LeftOut++
 			continue
 		}
 		p.dry(ev)
-		d := due{Event: ev, sounded: p.sounds(ev)}
 		if p.queue = append(p.queue, d); d.sounded {
 			sounded = append(sounded, ev)
 		}
@@ -744,6 +752,10 @@ func (p *Player) askOnce() (more bool) {
 // call is held.
 func (p *Player) failed(why error) {
 	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return
+	}
 	p.counts.Hung++
 	p.hung++
 	p.hungAt = time.Now()
@@ -772,7 +784,7 @@ func (p *Player) failed(why error) {
 	at = max(p.now(), p.upTo) // what it had given is played: it goes on from there
 	p.mu.Unlock()
 	run := p.named(lang.Run{Code: code, At: at, Tempo: tempo})
-	within(p.o.Limit+runner.Longer(len(code)), func() ([]lang.Mistake, error) { return np.Run(run) }) // if this hangs too, the next asking finds it
+	within(p.done, p.o.Limit+runner.Longer(len(code)), func() ([]lang.Mistake, error) { return np.Run(run) }) // if this hangs too, the next asking finds it
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.era != era { // told to begin again meanwhile
@@ -888,6 +900,8 @@ func (p *Player) notes(frames int) (lang.Block, error) {
 			}
 			blk.Notes = append(blk.Notes, lang.Note{Part: ev.Part, Sounded: ev.sounded, Frame: frame, Pitch: ev.Pitch, Voice: ev.Voice,
 				Drum: ev.Drum, Length: ev.Length, Level: ev.Level, Line: ev.Line, From: ev.From, To: ev.To})
+		case lang.EventMIDI, lang.EventOSC:
+			p.send(&blk, ev, from, frames)
 		case lang.EventTempo:
 			if ev.Tempo > 0 {
 				p.own = ev.Tempo
@@ -950,7 +964,7 @@ func (p *Player) Came(c lang.Came) error {
 	if np == nil {
 		return ErrHung
 	}
-	_, err := within(p.o.Limit, func() (struct{}, error) { return struct{}{}, np.Came(c) })
+	_, err := within(p.done, p.o.Limit, func() (struct{}, error) { return struct{}{}, np.Came(c) })
 	return err
 }
 

@@ -156,6 +156,9 @@ func (n *notes) event(e lang.Event) (lang.Event, bool) {
 		options()
 		out.ID = e.ID
 		return out, e.ID != 0 && len(out.Options) > 0
+	case lang.EventMIDI, lang.EventOSC: // whoever plays it looks at what is in it (lang.Event.SentWrong)
+		out.Port, out.Text, out.Bytes, out.Values = plainText(e.Port), e.Text, e.Bytes, e.Values
+		return out, true
 	case lang.EventTempo:
 		if out.Tempo = e.Tempo; within(e.Beats, 0, maxBar) {
 			out.Beats = e.Beats

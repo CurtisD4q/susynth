@@ -249,6 +249,7 @@ type App struct {
 	outs         []engineOutput
 	setlist      []string
 	live         int       // set list index currently live, -1 = none
+	signals      bool      // takeSignals was called
 	discardUntil time.Time // a second go-live inside this window discards unsaved edits
 	saveOver     string    // the file ^S has asked about writing over, and has not yet
 	exports      exports   // the exports of sound being written (export.go)
@@ -1368,6 +1369,22 @@ func (a *App) finishPrompt(kind, name string) {
 			return
 		}
 		a.cfg.OSCAddr = name
+		a.applyOutputs()
+		a.saveConfig()
+		return
+	case "oscsets":
+		if name = strings.TrimSpace(name); name != "" {
+			if _, err := setsAddr(name); err != nil {
+				a.say(err.Error(), true)
+				return
+			}
+		}
+		a.cfg.OSCSetsTo = name
+		if name != "" {
+			a.cfg.OSCSets = oscAddress
+		} else if a.cfg.OSCSets == oscAddress {
+			a.cfg.OSCSets = oscHere
+		}
 		a.applyOutputs()
 		a.saveConfig()
 		return

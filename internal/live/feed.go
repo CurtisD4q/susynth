@@ -60,6 +60,13 @@ type feed struct {
 	names []string
 	bufs  [][]float32
 	notes []engine.ChainNote // the notes that start in the last Chains' frames
+	// what the set sends in those frames, the MIDI notes it has begun and not ended, by
+	// channel and key, with the chain each is of, and whether it has sent any MIDI
+	sent    []engine.ChainSent
+	held    map[heldNote]bool
+	ownMIDI bool
+	lead    int  // the frame of the block that what is made next begins on
+	owes    bool // what began those is gone: they are to be ended
 	// input waiting for Glicol's ~input, interleaved stereo: the engine
 	// adds each block's, Glicol takes a block of its own at a time
 	input []float32
@@ -172,7 +179,8 @@ func (f *feed) publishPlan() {
 func (f *feed) setVM(vm *runner.Pool) {
 	f.mu.Lock()
 	had := f.vm
-	f.vm, f.sentAny, f.seen, f.err = vm, false, 0, nil
+	f.vm, f.sentAny, f.seen, f.err, f.ownMIDI = vm, false, 0, nil, false
+	f.owes = len(f.held) > 0
 	if vm != nil {
 		vm.SetInput(f.takeBlock) // called inside Chains, with f.mu held
 	}
@@ -576,6 +584,8 @@ func (f *feed) startOn(at int64) {
 func (f *feed) stop() {
 	f.mu.Lock()
 	f.on, f.code = false, nil
+	f.owes = false
+	clear(f.held) // the outputs are told to end what sounds (engine.KindPanic)
 	f.publish()
 	f.byHand = f.byHand[:0] // a note played while it stops is not kept for the next start
 	f.again = nil
@@ -621,7 +631,8 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	defer f.publish()
-	f.notes = f.notes[:0]
+	f.notes, f.sent = f.notes[:0], f.sent[:0]
+	f.payOwed(0)
 	if f.vm == nil || !f.on || f.startAt >= at+int64(n) {
 		return nil, nil
 	}
@@ -642,12 +653,14 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	if r := f.again; r != nil && lead == 0 && r.at < at+int64(n) {
 		f.again = nil
 		if k := int(r.at - at); k > 0 {
+			f.lead = 0
 			if f.prepare() == nil {
 				if blk, err := f.vm.Render(k); err == nil {
 					before = make(map[string][]float32, len(blk.Parts))
 					for i, name := range blk.Parts {
 						before[name] = slices.Clone(blk.Sound[i])
 					}
+					f.takeSent(blk.Sent, 0)
 					f.takeNotes(blk.Notes, 0)
 					f.clock += int64(k)
 				}
@@ -659,16 +672,18 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 		f.code, f.parts, f.samples, f.rename, f.codeRun, f.codeSet, f.back = r.code, r.parts, r.samples, nil, r.run, r.set, r.back
 		f.codeSteps, f.codeStepsBPM = r.steps, f.bpm
 	}
+	f.lead = lead
 	err := f.prepare()
 	took := time.Since(began)
 	f.timing.TakeMax = max(f.timing.TakeMax, took)
 	var names []string
 	var bufs [][]float32
 	var played []lang.Note
+	var sent []lang.Sent
 	if err == nil {
 		var blk lang.Block
 		blk, err = f.vm.Render(n - lead)
-		names, bufs, played = blk.Parts, blk.Sound, blk.Notes
+		names, bufs, played, sent = blk.Parts, blk.Sound, blk.Notes, blk.Sent
 	}
 	if err == nil && before != nil {
 		bufs = f.join(names, bufs, before, lead, n)
@@ -691,6 +706,7 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	if said := f.vm.Said(); len(said) > 0 {
 		f.said = append(f.said, said...)
 	}
+	f.takeSent(sent, lead)
 	f.takeNotes(played, lead)
 	if old < 0 { // it goes on through all of this block
 		old = len(f.notes)
@@ -722,13 +738,59 @@ func (f *feed) Chains(at int64, n int) ([]string, [][]float32) {
 	return f.names, f.bufs
 }
 
+// heldNote is a MIDI note that a chain began.
+type heldNote struct {
+	chain        string
+	channel, key int
+}
+
+// takeSent adds what the set sends in the frames that were just made, which begin lead frames
+// into the block. f.mu is held.
+func (f *feed) takeSent(sent []lang.Sent, lead int) {
+	for _, s := range sent {
+		if s.Event.Kind == lang.EventMIDI {
+			f.ownMIDI = true
+		}
+		chain := f.heardAs(s.Event.Part)
+		if ch, key, ok := s.Event.NoteOn(); ok {
+			if f.held == nil {
+				f.held = map[heldNote]bool{}
+			}
+			f.held[heldNote{chain, ch, key}] = true
+		} else if ch, key, ok := s.Event.NoteOff(); ok {
+			delete(f.held, heldNote{chain, ch, key})
+		}
+		f.sent = append(f.sent, engine.ChainSent{Chain: chain, Frame: lead + s.Frame, Event: s.Event})
+	}
+}
+
+// payOwed ends the MIDI notes of a language that is gone, or begins afresh, at a frame of
+// the block. f.mu is held.
+func (f *feed) payOwed(frame int) {
+	if !f.owes {
+		return
+	}
+	f.owes = false
+	for k := range f.held {
+		f.sent = append(f.sent, engine.ChainSent{Chain: k.chain, Frame: frame, Event: lang.Event{Kind: lang.EventMIDI, Bytes: []int{0x80 | k.channel, k.key, 0}}})
+	}
+	clear(f.held)
+}
+
+// Sent is engine.SentFeed.
+func (f *feed) Sent() []engine.ChainSent {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.sent
+}
+
 // takeNotes adds the notes of the frames Glicol has just made to the
 // block's, those frames beginning lead frames into it.
 func (f *feed) takeNotes(played []lang.Note, lead int) {
 	for _, nt := range played {
 		cn := engine.ChainNote{Chain: f.heardAs(nt.Part), Frame: lead + nt.Frame, Note: nt.Pitch, Voice: nt.Voice, Length: nt.Length}
 		cn.Drum, cn.Shown, cn.Level = setsName(nt.Drum), setsName(nt.Shown), nt.Level
-		cn.Sounded = nt.Sounded
+		cn.Sounded, cn.OwnMIDI = nt.Sounded, f.ownMIDI
 		f.light(&cn, nt.Part, f.clock+int64(nt.Frame))
 		f.notes = append(f.notes, cn)
 	}
@@ -911,7 +973,8 @@ func (f *feed) padFront(bufs [][]float32, lead, n int) [][]float32 {
 // prepare does what was asked for since the last block.
 func (f *feed) prepare() error {
 	if f.clear {
-		f.clear = false
+		f.clear, f.owes, f.ownMIDI = false, len(f.held) > 0, false
+		f.payOwed(f.lead)
 		if err := f.vm.Restart(); err != nil {
 			return err
 		}

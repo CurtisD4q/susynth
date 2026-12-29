@@ -16,6 +16,7 @@ import (
 type says struct{ next *string }
 
 func (s says) answer([]byte, time.Duration) ([]byte, error) { return []byte(*s.next), nil }
+func (s says) quit()                                        {}
 func (s says) shut() error                                  { return nil }
 
 // What a module gives to play is held to what can be.
@@ -64,7 +65,7 @@ func TestTheNotesAModuleGives(t *testing.T) {
 		n := open()
 		next = `{"given":{"up_to":1,"events":[` + x.events + `]}}`
 		g, err := n.Until(1, 0)
-		if got := fmt.Sprintf("%+v", g.Events); err != nil || got != x.want || g.UpTo != 1 {
+		if got := strings.ReplaceAll(fmt.Sprintf("%+v", g.Events), " Port: Bytes:[] Values:[]}", "}"); err != nil || got != x.want || g.UpTo != 1 {
 			t.Errorf("%s: %s (%v), want %s", what, got, err, x.want)
 		}
 	}

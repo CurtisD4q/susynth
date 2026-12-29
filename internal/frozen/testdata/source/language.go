@@ -6,6 +6,8 @@ package main
 
 import (
 	"context"
+	"strconv"
+	"strings"
 
 	"github.com/CurtisD4q/susynth/kit/example/rounds"
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -13,12 +15,16 @@ import (
 )
 
 // language is rounds with an option that is a text: vowel 1 crosses as "a", and any
-// other as "o".
+// other as "o". What it says that begins with midi or osc is sent: say midi 144 60 100.
 type language struct{ *rounds.Player }
 
 func (l language) Until(to float64, most int) (lang.Given, error) {
 	g, err := l.Player.Until(to, most)
 	for i, e := range g.Events {
+		if e.Kind == lang.EventSaid {
+			g.Events[i] = sent(e)
+			continue
+		}
 		for j, o := range e.Options {
 			if o.Name != "vowel" {
 				continue
@@ -32,6 +38,29 @@ func (l language) Until(to float64, most int) (lang.Given, error) {
 		}
 	}
 	return g, err
+}
+
+func sent(e lang.Event) lang.Event {
+	w := strings.Fields(e.Text)
+	switch {
+	case len(w) > 1 && w[0] == "midi":
+		e.Kind, e.Text, e.Port = lang.EventMIDI, "", "a synth"
+		for _, x := range w[1:] {
+			n, _ := strconv.Atoi(x)
+			e.Bytes = append(e.Bytes, n)
+		}
+	case len(w) > 1 && w[0] == "osc":
+		e.Kind, e.Text, e.Port = lang.EventOSC, w[1], "127.0.0.1:9000"
+		for _, x := range w[2:] {
+			v := lang.Value{Type: lang.ValueText, Text: x}
+			if n, err := strconv.ParseFloat(x, 64); err == nil {
+				v = lang.Value{Number: n}
+			}
+			e.Values = append(e.Values, v)
+		}
+		e.Values = append(e.Values, lang.Value{Type: lang.ValueInt, Number: 3}, lang.Value{Type: lang.ValueTrue})
+	}
+	return e
 }
 
 // copyOf is a copy of the language in the helper.
