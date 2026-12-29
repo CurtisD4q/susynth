@@ -23,7 +23,8 @@
 #     targets release.yml gives, pack.sh, and build.sh;
 #   - in an empty home folder, from those archives alone: install.sh, the
 #     words when there is no language, both modules added, sets checked and
-#     rendered, the modules removed, and susynth uninstalled;
+#     rendered, one of them in Sonic Pi's language, twice, the modules
+#     removed, and susynth uninstalled;
 #   - in another, susynth 1.5.2, built from its tag, with sets, a sample, a
 #     mix and a setting. Then the update. Every set 1.5.2 can play has to
 #     give the same bytes after it. A set that gives other bytes each time
@@ -36,12 +37,13 @@
 # stand-in for curl. It does not run the repositories' own tests (CI does),
 # check who signed an archive, or listen.
 #
-# It needs Linux, git, Go, jq, GNU tar, about 3 GB of disk, and the internet
-# to fetch the three repositories. It takes 5 to 10 minutes.
+# It needs Linux, git, Go, Node.js 22, jq, GNU tar, about 4 GB of disk, and the
+# internet to fetch the three repositories, and what the Sonic Pi module is
+# built from (Ruby, and the samples). It takes 10 to 20 minutes.
 set -eu
 
 [ "$(uname -s)" = Linux ] || { echo "final-check: needs Linux" >&2; exit 2; }
-for t in git go jq tar sha256sum cmp; do
+for t in git go node jq tar sha256sum cmp; do
 	command -v "$t" >/dev/null || { echo "final-check: needs $t" >&2; exit 2; }
 done
 case $# in
@@ -159,6 +161,8 @@ make_glicol() {
 make_sonicpi() {
 	cd "$sp"
 	VERSION=$pv building ./build.sh
+	# what is given out is the whole module, and not its effects alone
+	[ "$(jq -r .kind dist/sonicpi/module.json)" = both ] || no "build.sh made the $(jq -r .kind dist/sonicpi/module.json) alone, and not the whole module"
 	tar -C dist -czf "$work/dist/sonicpi-$pv.tar.gz" sonicpi
 }
 # the archives release.yml's last job asks for, each with what it has to hold
@@ -290,6 +294,34 @@ effect() {
 		sound "$work/tmp/$s.wav"
 	done
 	if cmp -s "$work/tmp/dry.wav" "$work/tmp/wet.wav"; then no "the same sound with the effect and without"; fi
+}
+# a set in Sonic Pi's language, with an effect and a sample of the module's
+ruby() {
+	n=$work/new
+	made "$n/.local/share/susynth/modules/sonicpi/module.json"
+	cat >"$n/whole.rb" <<'RB'
+use_bpm 120
+live_loop :beat do
+  with_fx :reverb, room: 0.8 do
+    sample :drum_heavy_kick
+    play 60, release: 0.2
+    sleep 1
+  end
+end
+RB
+	grep -v 'with_fx\|^  end' "$n/whole.rb" >"$n/dry.rb"
+	grep -v sample "$n/whole.rb" >"$n/no-sample.rb"
+	person "$n" "$n/.local/bin/susynth" check "$n/whole.rb"
+	for s in whole dry no-sample again; do
+		f=$n/$s.rb
+		[ $s != again ] || f=$n/whole.rb
+		person "$n" "$n/.local/bin/susynth" render -seconds "$secs" -o "$work/tmp/rb-$s.wav" "$f"
+		sound "$work/tmp/rb-$s.wav"
+	done
+	cmp -s "$work/tmp/rb-whole.wav" "$work/tmp/rb-again.wav" || no "rendered twice, it is not the same"
+	if cmp -s "$work/tmp/rb-whole.wav" "$work/tmp/rb-dry.wav"; then no "the same sound with the effect and without"; fi
+	if cmp -s "$work/tmp/rb-whole.wav" "$work/tmp/rb-no-sample.wav"; then no "the same sound with the sample and without"; fi
+	note "checked, the same twice, and its effect and its sample are heard"
 }
 removes() {
 	n=$work/new
@@ -437,6 +469,7 @@ step "a new person: add the Glicol module" adds "$work/new" "$work/dist/glicol-$
 step "a new person: add the Sonic Pi module" adds "$work/new" "$work/dist/sonicpi-$pv.tar.gz" sonicpi "$pv"
 step "a new person: check and render the examples" plays
 step "a new person: an effect is heard" effect
+step "a new person: a set in Sonic Pi's language" ruby
 step "a new person: remove both modules" removes
 step "a new person: uninstall, and the sets stay" uninstalls
 
