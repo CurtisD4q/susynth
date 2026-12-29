@@ -2020,16 +2020,15 @@ func (s *Seq) usePlugs(code string) {
 		// a part the set gives no instrument plays the tone, where the
 		// language brings no voices of its own, and every part plays the
 		// samples its notes name as drums, but for those that are sounded
-		own, toneWarm := runner.HasVoices(s.in().Runner), false
+		own := runner.HasVoices(s.in().Runner)
 		for part := range heard {
 			cp := m[s.in().trackName(part)]
 			if cp.SFZ == nil && cp.Instrument == "" && !own {
 				if z, err := synth.ToneSFZ(ownTone); err == nil {
 					cp.SFZ, cp.Tone = z, true
-					if !toneWarm {
-						toneWarm = true
-						warm = append(warm, func() { z.Warm(everyKey) }) // which notes it gives nobody knows before
-					}
+					// the first note may come with the next block, and which notes there are nobody
+					// knows before: all of them are made here. It takes some 40 ms, once
+					z.Warm(everyKey)
 				}
 			}
 			cp.Drums = true

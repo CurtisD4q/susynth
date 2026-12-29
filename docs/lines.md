@@ -196,7 +196,7 @@ Asked at every key: be quick, never fail, and give the same answer for the same 
 - `parts`: each voice of the set, its first and last line, and whether it is `heard` (it then has a track).
 - `comments`: those with a line to themselves, `text` without the mark. **susynth keeps a song's sections, mix and takes in them**: leave none out.
 - Parts may share lines, and lie in each other's: `first` and `last` are for showing where a part is.
-- `tempo`: that the set says; 0 for none. **Where it says so is the language's own to read, `# bpm 120` among it**, if you want that line to be one of your sets': susynth reads it too, and has the last word ([`run`](#playing-run-until-came-stop)). `samples`: those it names, each once. `input`: it plays the audio input.
+- `tempo`: that the set says; 0 for none. **It is what your own words say**: susynth reads its line `# bpm 120` itself, and that holds where you give 0 here ([`run`](#playing-run-until-came-stop)). A language that has no word for a tempo gives none, or reads that line and gives what it says. `samples`: those it names, each once. `input`: it plays the audio input.
 - `mistakes`: `line`, `from`, `to`, `text`, and `warning` for one that the set still plays with: `susynth check` fails it all the same, and it is rendered. `absent`, beside `warning`: the sound is the
   language's own, and is not in this module; the set is then no worse for it.
 
@@ -220,8 +220,8 @@ They are lines of comment in the set. You do nothing for any of these: susynth d
 
 | | |
 | --- | --- |
-| Heard | `bpm`, `time` (how long susynth's bars are; your tempo is not changed by it), `section`, `song repeat`, a section's `tempo` and `level`; a part's `level`, `gain`, `through`, `sends`, `ducks`, `plays` (an instrument, where you have no voice); `bus`, `move`, `set`, `lfo`, `master`, `midi` (levels, filters, sections, a plug-in, and `midi notes play`) |
-| Do nothing, and `check` says so | `swing`, `humanise`, a part's `vel`, `len`, `slide`, `arp`, `strum`, `follows`, `drummer`, `sings`; `chords`, `pattern`, `PART in SECTION:`; a section's `key`; `record`, `fit`; `midi … sets` |
+| Heard | `bpm` (where your own words name no tempo), `time` (how long susynth's bars are; your tempo is not changed by it), `section`, `song repeat`, a section's `level`; a part's `level`, `gain`, `through`, `sends`, `ducks`, `plays` (an instrument, where you have no voice); `bus`, `move`, `set`, `lfo`, `master`, `midi` (levels, filters, sections, a plug-in, and `midi notes play`) |
+| Do nothing, and `check` says so | `swing`, `humanise`, a part's `vel`, `len`, `slide`, `arp`, `strum`, `follows`, `drummer`, `sings`; `chords`, `pattern`, `PART in SECTION:`; a section's `tempo` and `key`; `record`, `fit`; `midi … sets` |
 
 ### `fx-names`
 
@@ -273,8 +273,9 @@ For a language that has `play` in `can`. susynth keeps the time; the language ha
 - The answer has the set's `mistakes`. With one that is no `warning` the code is **not taken**, and what plays goes on.
 - `afresh` true (susynth 2.1.0 does not send it; a later one may, and `modules check NAME SET` tries it once): forget all that played; each part starts at `at`, and `id`s may begin from 1 again. Else the code *changes* what plays: a part that is in both goes on, as your
   language has it.
-- **`tempo` is the tempo to play at, always**, in beats a minute: the set's own, as `read` gave it or as susynth's line `# bpm` has it, or that of the section that plays, or the one that susynth is at (120 at first). Where the set says one tempo in its own words and
-  another in `# bpm`, the one in `run` is the one, and `check` tells the person that they differ. (A section with a tempo of its own is begun as a new set is, with `at` 0.)
+- **`tempo` is the tempo to play at, always**, in beats a minute. It is the one that `read` gave, where the set names one in your language's own words; else that of susynth's line `# bpm`; else the `start_tempo` of your
+  description; else the one that susynth is at (120 at first). Where the set says one in its own words and another in `# bpm`, `check` says at that line that it does nothing. A section's own tempo (`# verse tempo 90`) does nothing in a language of
+  notes in susynth 2.1.0, and `check` says so: the bars and the notes go on at the set's.
 - **An `at` above 0 means that the set has been playing since 0**, whether this copy was there or not: work out where each part is by then, and go on from there. Give nothing from before `at`. It is so in every case: for a change
   as it plays, for a copy that was started after another stopped, for a set run while another plays, and for `susynth events -then`. A copy that begins at its own start in place of this is out of step with the bars from then on.
 - **A change is not held for the bar**: `at` is the earliest moment, the furthest that you were asked for, and no bar line as a rule. When a part takes the change up is yours: at once, on its next beat, or when it comes round. Over the code of a
