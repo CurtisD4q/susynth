@@ -7,7 +7,7 @@
 //
 // SUSYNTH_TEST_FX_HELPER names a helper already built, to use as it is;
 // otherwise the module's source is had as internal/modtest has it. The
-// tests are given Glicol's samples too, which are the Glicol module's.
+// tests are given samples of their own too (internal/testsamples).
 //
 // A package's TestMain calls Main. If the helper cannot be had, the
 // package's tests fail and say why: the sound of every set is held by
@@ -18,6 +18,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"os"
@@ -30,9 +31,9 @@ import (
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/fxhost"
 	"github.com/CurtisD4q/susynth/internal/glicoltest"
-	"github.com/CurtisD4q/susynth/internal/modsamples"
 	"github.com/CurtisD4q/susynth/internal/modtest"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/internal/testsamples"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
@@ -53,21 +54,58 @@ func Helper() (path, dir string, err error) {
 	if dir, err = os.MkdirTemp("", "susynth-fxtest-"); err != nil {
 		return "", "", err
 	}
-	// the module's own go.mod names a susynth by its version; the helper
-	// is built against the kit in this tree, so that the two speak alike
-	mod := filepath.Join(dir, "go.mod")
-	text := "module github.com/CurtisD4q/susynth-sonicpi-module\n\ngo 1.26.0\n\nrequire github.com/CurtisD4q/susynth v0.0.0\n\nreplace github.com/CurtisD4q/susynth => " + repo + "\n"
-	if err := os.WriteFile(mod, []byte(text), 0o644); err != nil {
-		return "", dir, err
-	}
 	path = filepath.Join(dir, "susynth-sonicpi-fx")
-	cmd := exec.Command("go", "build", "-modfile="+mod, "-o", path, "./cmd/susynth-sonicpi-fx")
-	cmd.Dir = src
-	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off", "CGO_ENABLED=0")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", dir, fmt.Errorf("building the Sonic Pi module's helper from %s: %v\n%s", src, err, out)
+	if err := build(src, repo, dir, path); err != nil {
+		return "", dir, fmt.Errorf("building the Sonic Pi module's helper from %s: %w", src, err)
 	}
 	return path, dir, nil
+}
+
+// build builds the helper from the module's source, with dir to work in. What it is made of is what the
+// module's own go.mod and go.sum name, but for susynth: that is the kit in this tree, so that the two
+// speak alike. Where this tree names a later version of something, that is the one, as in any build.
+//
+// It is done in two steps. What is needed is fetched into Go's cache, if it is not there; then the
+// helper is built from the cache, with the network off, and each part held to the sums in the two
+// go.sum files as they are in the repositories: a part that neither names is refused.
+func build(src, repo, dir, out string) error {
+	mod, err := os.ReadFile(filepath.Join(src, "go.mod"))
+	if err != nil {
+		return err
+	}
+	var sums []byte
+	for _, of := range []string{src, repo} {
+		b, err := os.ReadFile(filepath.Join(of, "go.sum"))
+		if err != nil {
+			return err
+		}
+		sums = append(append(sums, b...), '\n')
+	}
+	name, sum := filepath.Join(dir, "go.mod"), filepath.Join(dir, "go.sum")
+	if err := errors.Join(os.WriteFile(name, mod, 0o644), os.WriteFile(sum, sums, 0o644)); err != nil {
+		return err
+	}
+	run := func(env []string, args ...string) error {
+		cmd := exec.Command("go", args...)
+		cmd.Dir = src
+		cmd.Env = append(append(os.Environ(), "GOFLAGS=", "GOWORK=off", "CGO_ENABLED=0"), env...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("go %s: %v\n%s", args[0], err, out)
+		}
+		return nil
+	}
+	const helper = "./cmd/susynth-sonicpi-fx"
+	if err := run(nil, "mod", "edit", "-replace=github.com/CurtisD4q/susynth="+repo, name); err != nil {
+		return err
+	}
+	if err := run(nil, "list", "-modfile="+name, "-mod=mod", "-deps", helper); err != nil {
+		return err
+	}
+	// the first step may have added sums of its own
+	if err := os.WriteFile(sum, sums, 0o644); err != nil {
+		return err
+	}
+	return run([]string{"GOPROXY=off"}, "build", "-modfile="+name, "-mod=readonly", "-o", out, helper)
 }
 
 // Main runs a package's tests with the Glicol module as the language
@@ -104,20 +142,14 @@ func Run(m *testing.M) int {
 	defer host.Close()
 	engine.AddEffects(host)
 	songmodel.EffectNames = engine.EffectNames
-	// and Glicol's samples, which are the Glicol module's
-	samples, err := glicolSamples()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "fxtest: these tests need the Glicol module's samples, which could not be had:\n"+strings.TrimSpace(err.Error()))
-		return 1
-	}
-	synth.AddSampleSet(samples)
+	synth.AddSampleSet(testsamples.Set{}) // no module brings a sample: those the tests play are made for them
 	return m.Run()
 }
 
 // Install adds the Sonic Pi module and the Glicol module to the modules
 // folder dir, as a person adds them, for a test that runs the program
-// itself: the program then has their effects and samples as any susynth
-// with them added has.
+// itself: the program then has their effects as any susynth with them
+// added has. It has no samples.
 func Install(dir string) error {
 	glicol, err := modtest.Glicol.Source()
 	if err != nil {
@@ -157,13 +189,4 @@ func Install(dir string) error {
 		return fmt.Errorf("adding the Sonic Pi module: %w", err)
 	}
 	return nil
-}
-
-// glicolSamples is the Glicol module's samples, read.
-func glicolSamples() (*modsamples.Archive, error) {
-	b, err := modtest.GlicolSamples()
-	if err != nil {
-		return nil, err
-	}
-	return modsamples.Read(b)
 }

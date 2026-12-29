@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -71,6 +72,10 @@ func (bad) FirstSet() string                      { return "" }
 
 func (bad) FXNames() []string { return []string{"echo", "", "two words", "echo", "bell\x07", "wide"} }
 
+func (bad) PlanDrums() ([]lang.Entry, string) {
+	return []lang.Entry{{Name: "kick", Desc: "a\x07 kick", Example: "k: x"}, {Name: ""}, {Name: "a\nword"}}, "at\x1b[31m home\nhere"
+}
+
 func (bad) Site() string { return "a\x1b[31m.site\nhere" }
 func (bad) ForSite(code string) (string, []lang.Mistake) {
 	return code, []lang.Mistake{{Line: 1, Text: "kept"}, {Line: 40, Text: "beyond"}}
@@ -112,6 +117,36 @@ func (bad) NoteCount(code, part string) int                  { return -1 }
 func (bad) FreeName(code, base string) string                { return "two\nlines" }
 func (bad) ScaleCode(name, label string, notes []int) string { return name + ": 60\x00" }
 func (bad) ChordsCode(name, label string, c [][]int) string  { return "" }
+
+// As a language of notes it gives a note a second, and does what its set
+// says once it is asked for more than three.
+func (bad) Run(r lang.Run) ([]lang.Mistake, error) { playing = r.Code; return nil, nil }
+func (bad) Until(to float64, most int) (lang.Given, error) {
+	if playing == "" {
+		return lang.Given{}, errors.New("no set has been run")
+	}
+	if to > 3 {
+		switch playing {
+		case "hang":
+			for {
+			}
+		case "fail":
+			panic("as asked")
+		}
+	}
+	g := lang.Given{UpTo: to}
+	for ; float64(second) < to; second++ {
+		g.Events = append(g.Events, lang.Event{At: float64(second), Kind: lang.EventNote, Part: "good", Line: 1, Voice: "tap", Pitch: 60})
+	}
+	return g, nil
+}
+func (bad) Came(lang.Came) error       { return nil }
+func (bad) Stop(float64, string) error { return nil }
+
+var (
+	playing string
+	second  int
+)
 
 func init() { modguest.Serve(bad{}) }
 

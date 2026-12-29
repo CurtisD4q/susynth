@@ -3,9 +3,11 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/CurtisD4q/susynth/internal/knocktest"
 	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
@@ -21,7 +23,8 @@ func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
 		code := modulesCmd(args, &out, &errw)
 		return code, out.String(), errw.String()
 	}
-	if code, out, _ := run(); code != 0 || !strings.Contains(out, "no modules in "+dir) || !strings.Contains(out, "sonicpi  40 effects") || !strings.Contains(out, "susynth-glicol-module") {
+	if code, out, _ := run(); code != 0 || !strings.Contains(out, "no modules in "+dir) || !strings.Contains(out, "susynth-glicol-module") ||
+		!strings.Contains(out, "sonicpi  Sonic Pi: the language of .rb sets, its synths and samples, 40 effects\n           a download of about 63 MB, 90 MB when it is added; Linux only") {
 		t.Errorf("none: %d %q", code, out)
 	}
 	if code, out, _ := run("folder"); code != 0 || out != dir+"\n" {
@@ -106,5 +109,41 @@ func TestModulesAreAddedListedAndRemovedAtTheTerminal(t *testing.T) {
 func TestTheLanguagesReaderIsCompiledOnce(t *testing.T) {
 	if got := moduleCache(); got != paths.CacheDir() {
 		t.Errorf("modules check keeps readers in %s, and susynth its own in %s", got, paths.CacheDir())
+	}
+}
+
+// A module that is both a language and effects says so as it is added, and is
+// checked as both.
+func TestAModuleThatIsBothAtTheTerminal(t *testing.T) {
+	dir, cache := filepath.Join(t.TempDir(), "modules"), t.TempDir()
+	oldDir, oldCache := modulesDir, moduleCache
+	modulesDir, moduleCache = func() string { return dir }, func() string { return cache }
+	t.Cleanup(func() { modulesDir, moduleCache = oldDir, oldCache })
+	t.Setenv("SUSYNTH_CACHE", cache)
+	system := runtime.GOOS + "-" + runtime.GOARCH
+	set, wrong := filepath.Join(t.TempDir(), "a.rounds"), filepath.Join(t.TempDir(), "b.rounds")
+	os.WriteFile(set, []byte("tempo 120\nlead:\n play 60\n rest 1\n"), 0o644)
+	os.WriteFile(wrong, []byte("lead:\n nothing such\n"), 0o644)
+	for _, x := range []struct {
+		args []string
+		code int
+		says []string
+	}{
+		{[]string{"add", knocktest.Both(t)}, 0, []string{"added rounds 1 (.rounds " + system + ")", "with your rights on this computer", "sets can go through its effects", "susynth plays .rounds sets", "compiled in "}},
+		{nil, 0, []string{"both", ".rounds " + system}},
+		{[]string{"check", "rounds"}, 0, []string{"rounds 1: 1 effect\ntest_half", "rounds 1: a language of notes, files .rounds", "it knows 10 words"}},
+		{[]string{"check", "rounds", set}, 0, []string{"1 part", "tempo 120", "lead"}},
+		{[]string{"check", "rounds", wrong}, 1, []string{"mistake, line 2"}},
+		{[]string{"remove", "rounds"}, 0, []string{"removed rounds"}},
+	} {
+		var out strings.Builder
+		if code := modulesCmd(x.args, &out, &out); code != x.code {
+			t.Errorf("%v: %d", x.args, code)
+		}
+		for _, s := range x.says {
+			if !strings.Contains(out.String(), s) {
+				t.Errorf("%v: no %q in\n%s", x.args, s, out.String())
+			}
+		}
 	}
 }

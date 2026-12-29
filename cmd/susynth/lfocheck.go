@@ -86,13 +86,15 @@ func (c *lfoChecker) names(code string) []lang.Mistake {
 			looked = err == nil
 		}
 	}
-	effects := modules.EffectNames(engine.EffectNames())
+	effects, bus := modules.EffectNames(engine.EffectNames()), plughost.Ask(language, engine.EffectNames())
 	var out []lang.Mistake
 	for _, u := range uses {
 		why := ""
 		if looked {
-			why = plughost.Unfit(found, u.name, u.fx, effects)
-		} else if meant := near.To(u.name, effects); u.fx && meant != "" {
+			why = plughost.Unfit(found, u.name, u.fx, effects, bus)
+		} else if how := plughost.BusHas(u.name, effects, bus); u.fx && how != "" {
+			why = how
+		} else if meant := near.To(u.name, plughost.Offered(effects, bus.Takes)); u.fx && meant != "" {
 			// it may be a plug-in that is installed: only what is all but
 			// an effect's name is told of
 			why = "no effect here has that name (did you mean " + meant + "?)"
@@ -104,7 +106,7 @@ func (c *lfoChecker) names(code string) []lang.Mistake {
 		if u.fx {
 			then = "; the sound goes by without it"
 		}
-		out = append(out, lang.Mistake{Line: u.line, Text: u.what + ": " + u.name + ": " + why + then})
+		out = append(out, lang.Mistake{Line: u.line, Text: u.what + ": " + u.name + ": " + inWords(why) + then})
 	}
 	return out
 }

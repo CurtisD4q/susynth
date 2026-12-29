@@ -13,6 +13,9 @@
 //   - an Engine, which plays it: it starts a Player, which is given the
 //     code and gives back each block's sound, or its notes, or both.
 //
+// A language that makes no sound of its own has no Engine: its Reader is
+// also a NotePlayer (ahead.go), which gives its notes ahead of time.
+//
 // # What a language does not do
 //
 // A song's sections, its mix, its plug-ins, its chords and its takes are
@@ -131,11 +134,14 @@ type Comment struct {
 
 // Mistake is something wrong in the text: its line, from 1 (0: the whole
 // set), the characters it is at (To 0: the whole line), and what to say.
-// Warning is one the set still plays with.
+// Warning is one the set still plays with. Absent is a Warning that is no fault
+// of the set's: it names a sound of the language's own that is left out here,
+// and not one that nobody has. A check warns of it, and the set passes.
 type Mistake struct {
 	Line, From, To int
 	Text           string
 	Warning        bool
+	Absent         bool `json:",omitempty"`
 }
 
 // Reader is the half of a language that reads text. Read is asked often,
@@ -304,7 +310,10 @@ type Block struct {
 // Shown what the Tracks pane then says ("": the drum's name). Length is
 // how long it sounds in seconds and Level how hard it is played, above 0
 // and up to 1; 0 is not said. Line, From and To are where in the code it
-// is written, to light it as it plays (Line 0: nowhere known).
+// is written, to light it as it plays (Line 0: nowhere known). Sounded is
+// that its sound is in the Block already, or is known not to be: the
+// program sounds it no second time, and shows it and sends it out as it
+// does any other.
 type Note struct {
 	Part           string
 	Frame          int
@@ -313,6 +322,7 @@ type Note struct {
 	Drum, Shown    string
 	Length, Level  float64
 	Line, From, To int
+	Sounded        bool
 }
 
 // Language is both halves of one language.

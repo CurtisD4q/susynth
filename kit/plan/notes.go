@@ -97,7 +97,7 @@ func (p *Plan) Uncut(s *Section, name string) (score.Part, error) {
 			next = steps[i+1].at
 		}
 		switch {
-		case o.Sound.Source == "sample" && o.Sound.Set["decay"] > 0: // a recording is as long as it is let be
+		case (o.Sound.Source == "sample" || o.Sound.Source == "drum") && o.Sound.Set["decay"] > 0: // a recording is as long as it is let be
 			n.Len = p.beats(o.Sound.Set["decay"])
 		case st.held > 0: // written out: as long as it is held on the grid
 			n.Len = st.held

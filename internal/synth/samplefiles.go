@@ -2,6 +2,7 @@ package synth
 
 import (
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -16,10 +17,22 @@ func BankOf(rel string) string {
 	return glicolFileName(first)
 }
 
+// SampleNames are the samples a note can name and the sampler plays: those a
+// module brings, then the banks of the samples folder. None is listed twice.
+func SampleNames() []string {
+	names := BuiltinSamples()
+	for _, b := range Banks() {
+		if !slices.Contains(names, b.Name) {
+			names = append(names, b.Name)
+		}
+	}
+	return names
+}
+
 // SampleFiles are the files behind the sample a set names (sp \name), as
 // GlicolSample finds it: every file of its bank in the samples folder (a
-// set may name any of them: \kicks_2), builtin for one of Glicol's own,
-// which the program carries, and neither for a name there is no sample for.
+// set may name any of them: \kicks_2), builtin for one a module
+// brings, and neither for a name there is no sample for.
 func SampleFiles(name string) (files []string, builtin bool) {
 	if IsBuiltinSample(name) {
 		return nil, true
@@ -52,9 +65,6 @@ func SampleFiles(name string) (files []string, builtin bool) {
 				return f, false
 			}
 		}
-	}
-	if to, ok := SampleAlias(name); ok && IsBuiltinSample(to) {
-		return nil, true
 	}
 	if base, ok := strings.CutSuffix(name, "_0"); ok && IsBuiltinSample(base) {
 		return nil, true

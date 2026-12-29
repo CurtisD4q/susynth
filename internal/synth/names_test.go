@@ -4,44 +4,42 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/CurtisD4q/susynth/internal/testsamples"
 )
 
-// Every alias plays a sample that is really carried, and is
-// not a name Glicol's own set already has.
-func TestAliasesPlay(t *testing.T) {
-	for _, p := range SampleAliases() {
-		if _, own := builtinInfo()[p[0]]; own {
-			t.Errorf("\\%s is one of Glicol's own samples: it needs no alias", p[0])
-		}
-		sm, err := GlicolSample(p[0])
-		if err != nil || sm == nil || len(sm.Data) == 0 {
-			t.Errorf("\\%s -> %s: %v, %v", p[0], p[1], sm, err)
-		}
-	}
-}
-
+// No sample plays under the name of another: not \808ch for \808hh, as
+// one did, nor any other for a name there is none by.
 func TestUnknownNamesStayUnknown(t *testing.T) {
-	for _, n := range []string{"casio", "bd", "bass1", "nosuch"} {
+	old := UseSampleSets(called{"808ch"})
+	t.Cleanup(func() { UseSampleSets(old...) })
+	if sm, err := GlicolSample("808ch"); err != nil || sm == nil {
+		t.Fatalf("808ch: %v, %v", sm, err)
+	}
+	for _, n := range []string{"808hh", "808HH", "808CH", "casio", "bd", "bass1", "nosuch"} {
 		if sm, err := GlicolSample(n); sm != nil || err != nil {
 			t.Errorf("%s: %v, %v", n, sm, err)
 		}
+		if files, builtin := SampleFiles(n); builtin || len(files) > 0 {
+			t.Errorf("%s has files: %v %v", n, files, builtin)
+		}
 	}
 }
 
-func TestAliasIsCaseBlind(t *testing.T) {
-	if to, ok := SampleAlias("808HH"); !ok || to != "808ch" {
-		t.Errorf("808HH -> %q, %v", to, ok)
-	}
-}
+// called is one of the tests' samples under another name.
+type called struct{ name string }
 
-// \808bd_0, as Glicol's own sp example writes it, is \808bd's first file:
-// \808bd itself. Only _0, and only for Glicol's own samples.
-func TestFirstFileOfAGlicolSample(t *testing.T) {
-	sm, err := GlicolSample("808bd_0")
+func (c called) Names() []string           { return []string{c.name} }
+func (called) FLAC(string) ([]byte, error) { return testsamples.Set{}.FLAC(testsamples.Hat) }
+
+// \kick_0, as Glicol's own sp example writes it, is the first file of a
+// module's \kick: \kick itself. Only _0, and only for a module's samples.
+func TestFirstFileOfAModulesSample(t *testing.T) {
+	sm, err := GlicolSample(testsamples.Kick + "_0")
 	if err != nil || sm == nil || len(sm.Data) == 0 {
-		t.Fatalf("808bd_0: %v, %v", sm, err)
+		t.Fatalf("its first file: %v, %v", sm, err)
 	}
-	for _, n := range []string{"808bd_1", "nosuch_0"} {
+	for _, n := range []string{testsamples.Kick + "_1", "nosuch_0"} {
 		if sm, err := GlicolSample(n); sm != nil || err != nil {
 			t.Errorf("%s: %v, %v", n, sm, err)
 		}

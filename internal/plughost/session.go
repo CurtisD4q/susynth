@@ -41,9 +41,17 @@ type SessionConfig struct {
 	// Log, optional, hears what the person should know: a plug-in not
 	// found, a crash, a parameter that does not exist.
 	Log func(text string, warn bool)
+	// Words, optional, puts the words of the set's language into what is said
+	// (internal/words): its word for a part, and its comment mark.
+	Words func(text string) string
 	// Effects, optional, gives the names of the effects that are no
 	// plug-ins: a name no plug-in has may be a slip for one of them.
 	Effects func() []string
+	// Held, optional, says that a plug-in the code no longer names is wanted
+	// all the same, and is not to be let go (Use). It must answer at once.
+	Held func(name string) bool
+	// Buses, optional, gives what the set's language says of them (Ask).
+	Buses func() Buses
 	// NoShm passes audio as text lines even where memory can be shared.
 	NoShm bool
 }
@@ -57,6 +65,9 @@ type Session struct {
 	mu    sync.Mutex
 	plugs map[string]*plug
 	order []*plug
+	went  map[string]string // the names of those let go, by their keys
+	gone  []*plug           // those of order the code no longer names, the one that went first at the front (Use)
+	made  int64             // how many plugs there have been
 	found []plugin.Info
 	seen  bool // found has been filled
 	said  map[string]bool
@@ -71,9 +82,10 @@ type Session struct {
 }
 
 type plug struct {
-	s    *Session
-	name string
-	life *plugin.Lifecycle
+	s      *Session
+	name   string
+	serial int64 // which of all there have been (Serial)
+	life   *plugin.Lifecycle
 
 	// lock is held by whoever is talking to the helper: one question, then
 	// its answer.
@@ -185,6 +197,14 @@ func NewSession(cfg SessionConfig) *Session {
 	return &Session{cfg: cfg, plugs: map[string]*plug{}, said: map[string]bool{}}
 }
 
+// inWords is an error in the words of the set's language.
+func (s *Session) inWords(text string) error {
+	if s.cfg.Words != nil {
+		text = s.cfg.Words(text)
+	}
+	return errors.New(text)
+}
+
 func (s *Session) log(warn bool, format string, a ...any) {
 	if s.cfg.Log == nil {
 		return
@@ -230,14 +250,20 @@ func (s *Session) want(name string, fx bool) {
 	}
 	p := &plug{s: s, fx: fx, name: strings.TrimSpace(name), life: plugin.NewLifecycle(), lock: make(chan struct{}, 1), ticked: make(chan struct{}, 1),
 		lines: newLineQueue(), sets: map[uint32]float64{}, keys: map[int]bool{}}
+	s.made++
+	p.serial = s.made
 	s.plugs[key(name)] = p
 	s.order = append(s.order, p)
 	s.mu.Unlock()
-	if s.cfg.Wait {
+	load := func() {
 		p.load()
+		s.letGo() // the code may have done with it, or with others, while it loaded
+	}
+	if s.cfg.Wait {
+		load()
 		return
 	}
-	go p.load()
+	go load()
 }
 
 // Status is plugin.Host's.
@@ -433,12 +459,20 @@ func (p *plug) load() {
 		s.log(true, "plug-in %q: %v; the set's own sound plays in its place", p.name, err)
 	}
 	info, err := s.find(BaseName(p.name), p.fx) // looks again when it is not known: it may have been installed since
-	if errors.Is(err, errNotHere) {
+	if err != nil {
 		var effects []string
+		var bus Buses
 		if s.cfg.Effects != nil {
 			effects = s.cfg.Effects()
 		}
-		err = errors.New(notHere(s.Found(), p.name, p.fx, effects))
+		if s.cfg.Buses != nil {
+			bus = s.cfg.Buses()
+		}
+		if how := BusHas(p.name, effects, bus); p.fx && how != "" {
+			err = s.inWords(how)
+		} else if errors.Is(err, errNotHere) {
+			err = s.inWords(notHere(s.Found(), p.name, p.fx, effects, bus.Takes))
+		}
 	}
 	if err != nil {
 		fail(err)
@@ -446,10 +480,10 @@ func (p *plug) load() {
 	}
 	switch {
 	case p.fx && info.Kind != plugin.Effect:
-		fail(errors.New("it is an instrument: a chain plays it (// lead plays NAME); through is for effects"))
+		fail(s.inWords("it is an instrument: a {part} plays it ({//} lead plays NAME); through is for effects"))
 		return
 	case !p.fx && info.Kind != plugin.Instrument:
-		fail(errors.New("it is an effect: a chain goes through it (// lead through NAME); plays is for instruments"))
+		fail(s.inWords("it is an effect: a {part} goes through it ({//} lead through NAME); plays is for instruments"))
 		return
 	}
 	p.info = info
@@ -579,11 +613,8 @@ func (s *Session) Save() map[string]Saved {
 // Keep takes the sounds saved with a set: each is given to its plug-in when
 // it loads, or now if it is playing already.
 func (s *Session) Keep(saved map[string]Saved) {
+	s.Kept(saved)
 	s.mu.Lock()
-	s.kept = map[string]Saved{}
-	for name, v := range saved {
-		s.kept[key(name)] = v
-	}
 	order := append([]*plug(nil), s.order...)
 	kept := s.kept
 	s.mu.Unlock()
@@ -1099,7 +1130,7 @@ func (p *plug) crashed(gone bool) {
 		p.failed = errors.New("it keeps crashing")
 		p.evmu.Unlock()
 		p.life.To(plugin.Closed)
-		p.s.log(true, "plug-in %s keeps crashing and has been stopped; Glicol's own sound plays in its place", p.info.Name)
+		p.s.log(true, "plug-in %s keeps crashing and has been stopped; the set's own sound plays in its place", p.info.Name)
 		return
 	}
 	go func() {
@@ -1620,6 +1651,9 @@ func (s *Session) Process(name string, buf, side []float32) bool {
 		<-p.lock
 		p.made()
 	}()
+	if !p.life.State().Sounding() {
+		return false // it was let go meanwhile
+	}
 	if p.mem == nil { // sound reaches an effect through shared memory only
 		s.once("fxmem:"+key(p.name), "plug-in %s: effects need shared memory, which this system did not give; the sound goes by unchanged", p.info.Name)
 		return false
@@ -1793,7 +1827,7 @@ func (s *Session) Out(name string) []float32 {
 func (s *Session) Close() {
 	s.mu.Lock()
 	ps := s.order
-	s.plugs, s.order, s.shut = map[string]*plug{}, nil, true
+	s.plugs, s.order, s.gone, s.shut = map[string]*plug{}, nil, nil, true
 	s.mu.Unlock()
 	for _, p := range ps {
 		select {
@@ -1920,7 +1954,7 @@ func (s *Session) Restart(name string) {
 		}
 		p.mem.Close()
 	}()
-	s.Want(p.name)
+	s.want(p.name, p.fx)
 	if preset != "" {
 		s.Preset(p.name, preset)
 	}

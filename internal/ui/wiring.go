@@ -32,8 +32,7 @@ var takeClock = time.Now
 // wired says the song's wiring changed in its sound file: the set that
 // plays is given it again, to be heard on the next bar.
 func (a *App) wired(said string) {
-	if a.lastRunText != "" && a.playing() {
-		a.give(a.lastRunText, 0, false)
+	if a.runAgain() {
 		said += " · " + a.heardWhen()
 	}
 	a.say(said+" · kept in "+filepath.Base(soundfile.Path(a.setFile)), false)

@@ -6,7 +6,6 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/modules"
-	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
@@ -25,64 +24,144 @@ var EffectNotes func() []string
 // start, or is not the one it names).
 var BrokenEffects func() []string
 
-// Missing is what a set asks for that is not here: an effect or a sample
-// that a module brings, where no module that has been added brings it. Each is a
-// mistake on its line that says what was not found and what to add. A set
-// with one is not played: it would not sound as it was written.
-func Missing(l lang.Reader, code string) []lang.Mistake {
+// lack is an effect a set asks for, on a line, that is not here.
+type lack struct {
+	line   int
+	name   string
+	module modules.Known // that brings it, where susynth knows of one
+	known  bool
+	broken bool // that module is added, and its effects are not here
+}
+
+// lacks are the effects a set asks for that no added module brings, by their
+// lines, and why the effects of each added module that has none are not here.
+func lacks(l lang.Reader, code string) (out []lack, broken []string) {
 	set := songmodel.For(l, code)
 	have := engine.EffectNames()
-	var out []lang.Mistake
-	var broken []string
 	if BrokenEffects != nil {
 		broken = BrokenEffects()
 	}
-	// an effect that is not here, while an added module's effects are not
-	// here either: it may be one of that module's, and susynth cannot know
-	// (a module's effects are named by its program, which did not start)
-	unplaced := 0
-	lack := func(line int, name string) {
+	add := func(line int, name string) {
 		if slices.Contains(have, name) {
 			return
 		}
 		k, known := modules.BringsEffect(name)
-		switch {
-		case known && slices.ContainsFunc(broken, func(why string) bool { return strings.Contains(why, "the "+k.Name+" module") }):
-			unplaced++
-			out = append(out, lang.Mistake{Line: line, Text: name + " is not found: it is an effect the " + k.Name +
-				" module brings, and that module's effects are not here (susynth modules check " + k.Name + " says why)"})
-		case known:
-			out = append(out, lang.Mistake{Line: line, Text: name + " is not found: it is an effect the " + k.Name +
-				" module brings, and that module is not added (susynth modules add; " + k.Source + ")"})
-		case len(broken) > 0:
-			unplaced++
-			out = append(out, lang.Mistake{Line: line, Text: name + " is not found: it may be an effect of a module whose effects are not here"})
+		its := known && slices.ContainsFunc(broken, func(why string) bool { return strings.Contains(why, "the "+k.Name+" module") })
+		// an effect that is not known, while an added module's effects are not
+		// here: it may be one of that module's, and susynth cannot know
+		// (a module's effects are named by its program, which did not start)
+		if known || len(broken) > 0 {
+			out = append(out, lack{line, name, k, known, its})
 		}
 	}
 	for _, p := range set.Plugs {
 		if f := strings.Fields(p.Name); p.Effect && len(f) > 0 {
-			lack(p.Line, f[0])
+			add(p.Line, f[0])
 		}
 	}
 	for _, b := range set.Buses {
 		if b.FX != "" {
-			lack(b.Line, b.FX)
+			add(b.Line, b.FX)
 		}
 	}
-	// a sample a module brings, where neither it nor a bank of the
-	// person's own of that name is here
-	for _, name := range set.SampleNames {
-		k, known := modules.BringsSample(name)
-		if !known || synth.IsBuiltinSample(name) {
-			continue
+	slices.SortStableFunc(out, func(a, b lack) int { return a.line - b.line })
+	return out, broken
+}
+
+// OptionalEffects is the comment line, after the language's comment mark, by
+// which a set says that it is to be played without the effects that are not
+// here. A set made from a plan has it where one of its effects was not here
+// (compose): the plan is made, and heard. Any other set is not played then.
+const OptionalEffects = "effects: optional"
+
+func optional(l lang.Reader, code string) bool {
+	mark := l.Describe().CommentMark
+	for line := range strings.Lines(code) {
+		if t, ok := strings.CutPrefix(strings.TrimSpace(line), mark); ok && mark != "" {
+			if rest, ok := strings.CutPrefix(strings.TrimSpace(t), OptionalEffects); ok && (rest == "" || rest[0] == ' ') {
+				return true
+			}
 		}
-		if _, has := synth.SampleSeconds(name); has { // a bank of their own by that name
-			continue
-		}
-		out = append(out, lang.Mistake{Text: `\` + name + " is not found: it is a sample the " + k.Name +
-			" module brings, and that module is not added (susynth modules add; " + k.Source + ")"})
 	}
-	slices.SortStableFunc(out, func(a, b lang.Mistake) int { return a.Line - b.Line })
+	return false
+}
+
+// AsOptional is piece, a part of the set whole that the language wrote, with
+// the line of OptionalEffects at its end where whole has it and piece lost it.
+func AsOptional(l lang.Reader, whole, piece string) string {
+	if !optional(l, whole) || optional(l, piece) {
+		return piece
+	}
+	return strings.TrimRight(piece, "\n") + "\n" + l.Describe().CommentMark + " " + OptionalEffects + "\n"
+}
+
+// Without says which effects that are not here a set is played without, and which
+// module has them, in one text: "" where it has them all, or is not to be
+// played without them (Missing).
+func Without(l lang.Reader, code string) string {
+	if !optional(l, code) {
+		return ""
+	}
+	return WouldLack(l, code)
+}
+
+// WouldLack is what Without says, whether or not the set may be played so.
+func WouldLack(l lang.Reader, code string) string {
+	all, _ := lacks(l, code)
+	var whys []string
+	names := map[string][]string{}
+	for _, x := range all {
+		why := "which may be effects of a module whose effects are not here"
+		switch {
+		case x.broken:
+			why = "effects the " + x.module.Name + " module brings, and that module's effects are not here (susynth modules check " + x.module.Name + " says why)"
+		case x.known:
+			why = "effects the " + x.module.Name + " module brings, and that module is not added (susynth modules add; " + x.module.Source + ")"
+		}
+		if names[why] == nil {
+			whys = append(whys, why)
+		}
+		if !slices.Contains(names[why], x.name) {
+			names[why] = append(names[why], x.name)
+		}
+	}
+	for i, why := range whys {
+		whys[i] = strings.Join(names[why], ", ") + ": " + why
+	}
+	if len(whys) == 0 {
+		return ""
+	}
+	return "the set plays without " + strings.Join(whys, "; and without ")
+}
+
+// Missing is what a set asks for that is not here: an effect that a module
+// brings, where no module that has been added brings it. Each is a
+// mistake on its line that says what was not found and what to add. A set
+// with one is not played: it would not sound as it was written, unless it says
+// itself that it may be (OptionalEffects; Without then says it). (A sample
+// there is none of is not among them: a set plays without it, silent where
+// it names it, and is told so as it is run.)
+func Missing(l lang.Reader, code string) []lang.Mistake {
+	if optional(l, code) {
+		return nil
+	}
+	all, broken := lacks(l, code)
+	var out []lang.Mistake
+	unplaced := 0
+	for _, x := range all {
+		text := x.name + " is not found: it is an effect the " + x.module.Name + " module brings, and that module"
+		switch {
+		case x.broken:
+			unplaced++
+			text += "'s effects are not here (susynth modules check " + x.module.Name + " says why)"
+		case x.known:
+			text += " is not added (susynth modules add; " + x.module.Source + ")"
+		default:
+			unplaced++
+			text = x.name + " is not found: it may be an effect of a module whose effects are not here"
+		}
+		out = append(out, lang.Mistake{Line: x.line, Text: text})
+	}
 	// why those modules' effects are not here is said once, before the lines
 	if unplaced > 0 {
 		var first []lang.Mistake
@@ -98,7 +177,7 @@ func Missing(l lang.Reader, code string) []lang.Mistake {
 		for _, k := range modules.KnownModules() {
 			each = append(each, k.Name+" ("+k.Brings()+": "+k.Source+")")
 		}
-		out = append([]lang.Mistake{{Text: "this susynth has no modules added, and effects and samples come from modules: add " +
+		out = append([]lang.Mistake{{Text: "this susynth has no modules added, and effects come from modules: add " +
 			strings.Join(each, " and ") + " with susynth modules add"}}, out...)
 	}
 	return out

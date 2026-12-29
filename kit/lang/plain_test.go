@@ -46,6 +46,7 @@ func TestEveryCallIsPlainData(t *testing.T) {
 		reflect.TypeOf((*Sender)(nil)).Elem(),
 		reflect.TypeOf((*Renamer)(nil)).Elem(),
 		reflect.TypeOf((*Restarter)(nil)).Elem(),
+		reflect.TypeOf((*NotePlayer)(nil)).Elem(),
 		reflect.TypeOf((*Checker)(nil)).Elem(),
 		reflect.TypeOf((*Catalog)(nil)).Elem(),
 		reflect.TypeOf((*Shelf)(nil)).Elem(),

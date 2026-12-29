@@ -2,9 +2,11 @@ package live
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // WithJS runs the JavaScript that code written for glicol.org carries
@@ -14,8 +16,55 @@ import (
 // JavaScript). setBPM becomes a // bpm line at the end, which is the tempo
 // the program reads.
 func WithJS(l runner.Runner, code string) (string, []Note, runner.Places) {
-	code, notes, back, _ := language{l}.withJS(code)
+	code, notes, back, _ := language{Runner: l}.withJS(code)
 	return code, notes, back
+}
+
+// Scripted is code as its JavaScript writes it, for whoever asks which chains
+// there are. lost is what was said of the first script that wrote nothing where
+// something was wrong: what chains it was to write is not known. "" is that each
+// was run, whatever else was said: one that found no sample by a name, say.
+func Scripted(l runner.Runner, code string) (out, lost string) {
+	out, said, back, _ := l.Expand(code, sampleNames())
+	moved, ran := back.(lang.Moved)
+	for _, n := range said {
+		if !n.Warn {
+			continue
+		}
+		if !ran { // none was run
+			return out, n.Text
+		}
+		if slices.ContainsFunc(moved.Pieces, func(p lang.MovedPiece) bool { return p.In0.Line == n.Line && p.Out0 == p.Out1 }) {
+			return out, fmt.Sprintf("line %d: %s", n.Line, n.Text)
+		}
+	}
+	return out, ""
+}
+
+// Written is code as its JavaScript writes it, where that writes parts or
+// sections the code as it stands does not have: for whoever looks at a set's
+// parts and its song without playing it as it is. For any other set it is the
+// code as it was given, and back is nil. The samples it asks for from the web are
+// fetched first, as for a run. notes with an "err" or an "ask" say why not.
+func Written(l runner.Runner, code string) (played string, notes []Note, back runner.Places) {
+	in := language{Runner: l}
+	out, notes, back, wants := in.withJS(code)
+	was, now := in.songOf(code), in.songOf(out)
+	if back == nil || slices.Equal(was.HeardParts(), now.HeardParts()) && len(was.Song.Sections) == len(now.Song.Sections) {
+		return code, nil, nil
+	}
+	need, first, stop := wanted(wants)
+	if notes = append(notes, first...); stop {
+		return code, notes, nil
+	}
+	if len(need) > 0 {
+		ns, ok := fetchAll(need)
+		if notes = append(notes, ns...); !ok {
+			return code, notes, nil
+		}
+		out, _, back, _ = in.withJS(code)
+	}
+	return out, notes, back
 }
 
 // withJS is WithJS, and the samples the JavaScript asked for from the web.
@@ -41,7 +90,7 @@ func lineBack(back runner.Places, line int) int {
 	return back.Line(line)
 }
 
-// sampleNames are the samples s() picks from: Glicol's, then your banks.
+// sampleNames are the samples s() picks from: the modules', then your banks.
 func sampleNames() []string {
 	names := ownSamples()
 	for _, b := range synth.Banks() {

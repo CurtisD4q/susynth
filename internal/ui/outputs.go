@@ -110,8 +110,10 @@ func (a *App) applyPlugins() {
 		env = append(env, "VST3_PATH="+strings.Join(dirs, string(os.PathListSeparator)))
 	}
 	seq := a.seq
-	s, err := plughost.Open(plughost.SessionConfig{Env: env, Rate: engine.SampleRate, MaxFrames: 4096,
+	s, err := plughost.Open(plughost.SessionConfig{Env: env, Rate: engine.SampleRate, MaxFrames: 4096, Words: a.w,
+		Held:    a.plugIsHeld,
 		Effects: func() []string { return modules.EffectNames(engine.EffectNames()) },
+		Buses:   func() plughost.Buses { return plughost.Ask(a.language(), engine.EffectNames()) },
 		Log: func(text string, warn bool) {
 			if seq != nil {
 				seq.Say(text, warn)

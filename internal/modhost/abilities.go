@@ -33,7 +33,7 @@ const (
 // abilities are what a reader may say it can do, and is then asked.
 var abilities = []string{
 	modwire.CanCheck, modwire.CanWrite, modwire.CanCatalog, modwire.CanShelf, modwire.CanFXNames, modwire.CanSite, modwire.CanVary,
-	modwire.CanSteps, modwire.CanNotes, modwire.CanTakes, modwire.CanParts, modwire.CanSolo, modwire.CanExample, modwire.CanStart, modwire.CanDrums, modwire.CanHelp,
+	modwire.CanSteps, modwire.CanNotes, modwire.CanTakes, modwire.CanParts, modwire.CanSolo, modwire.CanExample, modwire.CanStart, modwire.CanDrums, modwire.CanHelp, modwire.CanPlanDrums,
 	modwire.CanConduct, modwire.CanTurn, modwire.CanExpand, modwire.CanTell, modwire.CanSets,
 }
 
@@ -307,6 +307,17 @@ func (f fxNamer) FXNames() []string {
 	return out
 }
 
+// planDrummer is a Reader that answers lang.PlanDrummer.
+type planDrummer struct{ *Reader }
+
+func (p planDrummer) PlanDrums() ([]lang.Entry, string) {
+	a, err := p.once(modwire.Question{Ask: modwire.AskPlanDrums})
+	if err != nil {
+		return nil, ""
+	}
+	return entries(a.Entries), plainText(a.Text)
+}
+
 // siteWriter is a Reader that answers lang.SiteWriter.
 type siteWriter struct{ *Reader }
 
@@ -361,6 +372,8 @@ func (r *Reader) Abilities() []any {
 			out = append(out, shelf{r})
 		case modwire.CanFXNames:
 			out = append(out, fxNamer{r})
+		case modwire.CanPlanDrums:
+			out = append(out, planDrummer{r})
 		case modwire.CanSite:
 			out = append(out, siteWriter{r})
 		case modwire.CanVary:

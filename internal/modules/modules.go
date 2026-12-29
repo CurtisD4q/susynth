@@ -1,8 +1,9 @@
 // Package modules keeps what a person has added to susynth: each module a
 // folder in the modules folder, holding a file that says what it is
 // (module.json) and the files that file names. A language is a module:
-// its code is a WASM file, run inside susynth, so that one is added or
-// taken away without building susynth again.
+// its code is a WASM file, run inside susynth, or a program of its own that
+// runs beside it, so that one is added or taken away without building
+// susynth again.
 //
 // The package reads, checks, adds and removes modules. It runs none: a
 // module's files are data here, and nothing in one is run by being
@@ -28,8 +29,10 @@ import (
 
 // Format is the form of module.json this susynth reads. A module says the
 // form it was written for, and one written for a later form is refused:
-// what it means is not known here.
-const Format = 1
+// what it means is not known here. Form 2 is form 1 with one kind more,
+// KindBoth: a module of another kind says 1, and susynths from before form 2
+// take it.
+const Format = 2
 
 // ManifestFile is the file in a module's folder that says what it is.
 const ManifestFile = "module.json"
@@ -52,7 +55,18 @@ const (
 	// helper is a program like any other and is not shut in: it runs
 	// with the rights of whoever runs susynth.
 	KindEffects = "effects"
+	// KindBoth is a language and effects in one (form 2). Its helper
+	// program is both, and runs twice: the language in one process and the
+	// effects in another. susynth runs nothing of such a language inside
+	// itself, so it has no "reader" file: what else the helper needs is
+	// among the module's files, for the helper to read.
+	KindBoth = "both"
 )
+
+// IsLanguage and HasEffects are whether the module is a language, and
+// whether it brings effects.
+func (m Manifest) IsLanguage() bool { return m.Kind == KindLanguage || m.Kind == KindBoth }
+func (m Manifest) HasEffects() bool { return m.Kind == KindEffects || m.Kind == KindBoth }
 
 // HelperRole is what a module's helper program for a system is listed
 // as among its files: helper-linux-amd64.
@@ -86,12 +100,15 @@ func (m Manifest) Runs() bool {
 type Manifest struct {
 	Susynth    int      `json:"susynth"`              // the form: Format
 	Name       string   `json:"name"`                 // glicol
-	Kind       string   `json:"kind"`                 // language
+	Kind       string   `json:"kind"`                 // language, effects or both
 	Version    string   `json:"version"`              // the module's own: 1.0.0
 	About      string   `json:"about,omitempty"`      // a line for the person
 	License    string   `json:"license,omitempty"`    // MIT
 	Source     string   `json:"source,omitempty"`     // where it comes from
 	Extensions []string `json:"extensions,omitempty"` // a language's file endings: .glicol
+	// Voices is that the helper of a module of KindBoth sounds the notes of its
+	// language too, when it is started for that (kit/voicehelp).
+	Voices bool `json:"voices,omitempty"`
 	// Files are the module's files, by what each is for: a language's
 	// "reader" reads and edits a set, its "engine" plays one.
 	Files map[string]File `json:"files"`
@@ -136,8 +153,12 @@ func (m Manifest) check() error {
 		return fmt.Errorf("it is written for a later susynth (form %d; this one reads form %d)", m.Susynth, Format)
 	case !GoodName(m.Name):
 		return errors.New("its name is not small letters, digits and -, forty at most (such as glicol)")
-	case m.Kind != KindLanguage && m.Kind != KindEffects:
-		return fmt.Errorf("it is a %q, and this susynth knows a language and effects", m.Kind)
+	case !m.IsLanguage() && !m.HasEffects():
+		return fmt.Errorf("it is a %q, and this susynth knows a language, effects, and both", m.Kind)
+	case m.Kind == KindBoth && m.Susynth < 2:
+		return errors.New(`one that is both a language and effects is of form 2 ("susynth": 2)`)
+	case m.Voices && m.Kind != KindBoth:
+		return errors.New("only one that is both a language and effects has voices, in its helper program")
 	case !goodVersion.MatchString(m.Version):
 		return errors.New("it has no version (such as 1.0.0)")
 	case len(m.About) > 200 || len(m.License) > 80 || len(m.Source) > 200 || strings.ContainsAny(m.About+m.License+m.Source, "\n\r\x1b"):
@@ -146,9 +167,9 @@ func (m Manifest) check() error {
 		return errors.New("it names no files")
 	case len(m.Files) > MaxFiles:
 		return fmt.Errorf("it names more than %d files", MaxFiles)
-	case m.Kind == KindLanguage && len(m.Extensions) == 0:
+	case m.IsLanguage() && len(m.Extensions) == 0:
 		return errors.New("a language says the ending of its files (such as .glicol)")
-	case m.Kind != KindLanguage && len(m.Extensions) != 0:
+	case !m.IsLanguage() && len(m.Extensions) != 0:
 		return errors.New("only a language has file endings")
 	case len(m.Extensions) > 8:
 		return errors.New("it names more than 8 file endings")
@@ -158,10 +179,13 @@ func (m Manifest) check() error {
 			return fmt.Errorf("%q is not a file ending (one is a dot and letters, such as .glicol)", e)
 		}
 	}
-	if _, ok := m.Files["reader"]; !ok && m.Kind == KindLanguage {
+	switch _, ok := m.Files["reader"]; {
+	case !ok && m.Kind == KindLanguage:
 		return errors.New(`a language has a "reader" file, which reads its sets`)
+	case ok && m.Kind == KindBoth:
+		return errors.New(`its helper program reads its sets, and it names a "reader" file too`)
 	}
-	if m.Kind == KindEffects && !m.Runs() {
+	if m.HasEffects() && !m.Runs() {
 		return errors.New(`effects have a helper program for each system they run on ("helper-linux-amd64")`)
 	}
 	seen := map[string]string{}
@@ -406,7 +430,7 @@ func list(dir string, read func(string) (Module, error)) []Found {
 func Languages(dir string) (good []Module, clashes []string) {
 	owner := map[string]string{}
 	for _, f := range List(dir) {
-		if f.Err != nil || f.Kind != KindLanguage {
+		if f.Err != nil || !f.IsLanguage() {
 			continue
 		}
 		for _, e := range f.Extensions {

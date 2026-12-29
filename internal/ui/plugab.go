@@ -131,7 +131,7 @@ func (a *App) flipAB(plug string, m *plugModel) {
 		a.unkept[unkeptKey(plug, p.Name)] = v
 	}
 	st.other, st.onB = now, !st.onB
-	a.plugTouched, a.dirty = true, true
+	a.touchPlug(plug)
 	differ := countOf(changed, "control") + " differ"
 	if changed == 1 {
 		differ = "1 control differs"

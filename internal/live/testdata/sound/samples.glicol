@@ -1,0 +1,8 @@
+// The tests' own samples (internal/testsamples), at their pitch and at others, with one that is not there
+// bpm 124
+kick: seq 60 _ 60 _ >> sp \test_kick >> mul 0.4
+snare: seq _ 60 _ 60 >> sp \test_snare >> mul 0.3
+hat: speed 2.0 >> seq 60 72 _ 60 >> sp \test_hat >> mul 0.2
+bell: seq 60 _ 67 48 >> sp \test_bell >> plate 0.1 >> mul 0.2
+loop: speed 0.5 >> seq 60 >> sp \test_string >> lpf 1500.0 1.0 >> mul 0.2
+gone: seq 60 60 >> sp \nosuchsample >> mul 0.5

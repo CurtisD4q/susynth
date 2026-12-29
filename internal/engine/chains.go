@@ -45,6 +45,9 @@ type ChainNote struct {
 	// Tracks pane then says the track last played ("": the drum's name).
 	// The set's language says both: the engine knows no language's voices.
 	Drum, Shown string
+	// Sounded is that the language's own voices made this note's sound,
+	// which is in the chain's: the sampler does not play it as well.
+	Sounded bool
 	// Gate is how long the set says the note is held, in seconds: after
 	// it the chain's own sound is faded out until its next note (0: the
 	// set does not say, and the note rings as its synth has it).
@@ -245,6 +248,7 @@ func (e *Engine) playChainNotes(notes []ChainNote) {
 		e.emitChainNote(cn, spb)
 		e.chainPluginNote(cn, spb)
 		e.chainSFZNote(cn, spb)
+		e.chainDrumNote(cn)
 	}
 	for _, cn := range notes {
 		t := e.track(cn.Chain)
@@ -351,6 +355,10 @@ type ChainPlug struct {
 	// SFZ, when set, is an instrument the built-in player plays the
 	// chain's notes on (// keys plays sfz piano), in place of a plug-in.
 	SFZ *synth.SFZ
+	// Tone says that SFZ is the program's tone, which a language's notes play
+	// for want of a voice. It does not stand in for a sample: a note that names
+	// a drum is that sample, or silent.
+	Tone bool
 	// Effects are the effect plug-ins it goes through (by name); FX is
 	// every effect, plug-in or built-in, in order (chainfx.go).
 	Effects []string
@@ -359,6 +367,9 @@ type ChainPlug struct {
 	Sends []ChainSend
 	// Velocity is how hard the instrument's notes are played, 0..1.
 	Velocity float64
+	// Drums has a note that names a drum play the sample of that name on
+	// the chain: for a language that gives notes and no sound of its own.
+	Drums bool
 }
 
 // SetChainPlugs says which chains play plug-ins (nil: none). The plug-ins
@@ -555,6 +566,11 @@ func (e *Engine) chainsThroughPlugins(names []string, bufs [][]float32, sfz map[
 			for i := range buf {
 				buf[i] = bufs[c][i] * chainScale
 			}
+			if cp.Drums { // and with it the samples the sampler plays of its notes
+				for i, x := range sfz[name] {
+					buf[i] += x
+				}
+			}
 		}
 		if e.playsInstrument(name) {
 			e.recordInstrument(name, buf, n) // a bounce of it: before its effects, as Glicol's is
@@ -607,7 +623,7 @@ func (e *Engine) TakeSFZMissed() int {
 // join this block's queue, which starts next. e.mu is held.
 func (e *Engine) chainSFZNote(cn ChainNote, spb float64) {
 	cp := e.chainPlugs[cn.Chain]
-	if cp.SFZ == nil || cn.Note <= 0 {
+	if cp.SFZ == nil || cn.Note <= 0 || cp.Tone && cn.Drum != "" {
 		return
 	}
 	vel := cp.Velocity
@@ -662,6 +678,77 @@ func (e *Engine) chainSFZNote(cn ChainNote, spb float64) {
 	}
 }
 
+// chainDrumNote plays the sample a chain's note names as its drum, where
+// the chain plays drums so (ChainPlug.Drums). One that is not in memory
+// yet is read for the next time, and missed this once, as an instrument's
+// is. e.mu is held.
+func (e *Engine) chainDrumNote(cn ChainNote) {
+	if cn.Drum == "" || cn.Sounded || !e.chainPlugs[cn.Chain].Drums {
+		return
+	}
+	word, found := e.drumWords[cn.Drum]
+	if !found {
+		if !synth.SampleKnown(cn.Drum) && !synth.IsBuiltinSample(cn.Drum) {
+			return // there is no such sample: silent. It is not kept, as one may be added
+		}
+		if !e.sfzWait { // found beside the sound, for the next time it is played
+			e.sfzMissed++
+			go func(name string) {
+				word := drumWord(name)
+				e.mu.Lock()
+				e.setDrumWord(name, word)
+				e.mu.Unlock()
+			}(cn.Drum)
+			return
+		}
+		word = drumWord(cn.Drum)
+		e.setDrumWord(cn.Drum, word)
+	}
+	if word == "" {
+		return // it could not be read: silent
+	}
+	if !synth.SampleLoaded(word) {
+		if !e.sfzWait {
+			go synth.PreloadSample(word)
+			e.sfzMissed++
+			return
+		}
+		synth.PreloadSample(word)
+	}
+	t := e.track(cn.Chain)
+	e.number(t)
+	level := 1.0
+	if cn.Level > 0 {
+		level = min(cn.Level, 1)
+	}
+	h := Hit{At: e.samples + int64(cn.Frame), Track: cn.Chain, Word: word, Params: synth.Params{Gain: level, Speed: 1}, Label: 'z', FromChain: true}
+	i := sort.Search(len(e.queue), func(i int) bool { return e.queue[i].At > h.At })
+	e.queue = slices.Insert(e.queue, i, h)
+}
+
+// drumWord is the word the sampler plays the sample called name by: one of
+// the person's own under its name, one a module brings once it is read
+// ("": there is none). It may read a file.
+func drumWord(name string) string {
+	if synth.SampleKnown(name) {
+		return name
+	}
+	if synth.IsBuiltinSample(name) {
+		if word, err := synth.BuiltinWord(name); err == nil {
+			return word
+		}
+	}
+	return ""
+}
+
+// setDrumWord keeps the word of a drum's sample. e.mu is held.
+func (e *Engine) setDrumWord(name, word string) {
+	if e.drumWords == nil || len(e.drumWords) > 4096 { // names without end are not kept
+		e.drumWords = map[string]string{}
+	}
+	e.drumWords[name] = word
+}
+
 // sfzChainBufs readies this block's buffer for each chain that plays an
 // SFZ instrument, by its track's number, for its samples to be added to.
 // e.mu is held.
@@ -672,7 +759,7 @@ func (e *Engine) sfzChainBufs(n int) map[int][]float32 {
 	var byID map[int][]float32
 	for _, name := range e.blockChains {
 		t := e.tracks[name]
-		if e.chainPlugs[name].SFZ == nil || t == nil || t.id <= 0 {
+		if (e.chainPlugs[name].SFZ == nil && !e.chainPlugs[name].Drums) || t == nil || t.id <= 0 {
 			delete(e.sfzOut, name)
 			continue
 		}

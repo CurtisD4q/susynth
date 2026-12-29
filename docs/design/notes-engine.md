@@ -1,7 +1,10 @@
 # How susynth could play a language that sends notes
 
-A design for the owner to decide on. Nothing here is built. It was written on 25 December
-2026 from susynth at `f4b7fd2`, susynth-sonicpi at `c876f82`, susynth-sonicpi-module at
+A design for the owner to decide on, written before any of it was built. **On 27 December 2026
+the owner decided: option A, with the language in the module's own helper program and not inside
+susynth.** What that makes untrue here has been changed, and says so. What is built of it is in
+`docs/modules.md`. The rest is as it was written, and its figures are the trial's. It was
+written on 25 December 2026 from susynth at `f4b7fd2`, susynth-sonicpi at `c876f82`, susynth-sonicpi-module at
 `a3fc879`, and a trial made for it, which is described at the end and is in no repository.
 
 Every figure is from one machine with two cores of a 2.3 GHz Xeon and no sound card. "A core"
@@ -18,10 +21,13 @@ is one of those.
 - **Synths cannot go in the sandbox at a fair price.** The same Go synths cost about five
   times as much there as in a program of their own.
 - So the choice is **A**: the language runs shut in and gives notes ahead of time, and the
-  module's helper program, which makes its effects today, makes its synths' sound too.
+  module's helper program, which makes its effects today, makes its synths' sound too. Since the
+  decision of 27 December the sandbox the language runs in is in that helper too, in a
+  process of its own.
 - It needs one thing of the sandbox that a reader does not have: memory that grows in place.
   Without it one step took 1.1 seconds. With it the worst of 24,000 took 12 ms.
-- What it costs a person: a first start of about 15 seconds, once; about 260 MB of memory; and
+- What it costs a person: a first start of about 15 seconds, once; about 260 MB of memory (as
+  built: 11 seconds, as the module is added, and 200 MB); and
   notes from a keyboard or another program heard up to a quarter of a second late if they go
   through the language.
 
@@ -29,14 +35,14 @@ is one of those.
 
 | | A. Notes ahead; the module's helper sounds them | B. The module makes its own sound, shut in | C. Notes ahead; only susynth's own voices |
 | --- | --- | --- | --- |
-| The language runs | in the sandbox, off the thread that makes sound | in the sandbox, on the thread that makes sound | as A |
+| The language runs | in a sandbox in the module's helper, beside susynth (as first written: in susynth's sandbox, off the thread that makes sound) | in the sandbox, on the thread that makes sound | as A |
 | What crosses | notes and other events, with their times | sound, as Glicol's does | as A |
 | The synths are | the module's, in its helper | the module's, in the sandbox | none: samples, SFZ, plug-ins, the tone and the singer |
 | Sounds like susynth-sonicpi | yes: the same Go code | yes, to be proved | no: `:tb303` has nothing to play it |
 | One synth voice costs | 0.6% of a core on average | 3.1% on average; the dearest 18% | nothing new |
 | If the language hangs | notes stop; the rest plays on, and it is restarted | susynth goes silent and must be ended by hand | as A |
 | New in susynth | a sequencer for events, voices in the helper's protocol, memory that grows in place | a second form of engine; probably running it ahead too, to hide Ruby's slow steps | the sequencer, and memory that grows in place |
-| New in the module | the notes half of the runtime; synths and samples in the helper | both, in one engine file: Ruby and Go do not link together, so two files or synths rewritten | the notes half only |
+| New in the module | the notes half of the runtime, and a sandbox for it in the helper; synths and samples in the helper | both, in one engine file: Ruby and Go do not link together, so two files or synths rewritten | the notes half only |
 | What it rules out | sound on Windows until helpers work there; a module whose sound is fully shut in | plug-ins and SFZ instruments on a part, unless notes are given as well; large sets | Sonic Pi as itself |
 | Later, Tidal or Strudel | the same road: they answer "what plays until then" | each would bring a synth compiled for the sandbox | the same road, with susynth's sounds |
 
@@ -46,10 +52,20 @@ different road: a first pull request could stop there and be played with samples
 simplest, since `lang.Block` carries sound already, but it puts the least predictable code on
 the one thread that must never wait.
 
-**A fourth was set aside:** Ruby and the synths together in the helper. It is the least work,
-and close to what susynth-sonicpi is. But the helper is not shut in, so a stranger's set
-would be a stranger's program with your rights unless the module took care of it, and
-susynth could not know whether it had.
+**A fourth was set aside, for two reasons, and one of them still holds.** It was Ruby and the
+synths together in the helper: the least work, and close to what susynth-sonicpi is.
+
+- *The helper is not shut in, so a stranger's set would be a stranger's program with your
+  rights unless the module took care of it.* The module takes care of it: its helper runs Ruby in
+  a sandbox of its own, with what susynth's gives and no more. The same sets were tried on both
+  roads, and got the same. On Linux the helper also gives up its own rights to files and
+  programs before it runs a set.
+- *susynth could not know whether it had.* **That is still so.** susynth sees a program that answers
+  questions, and cannot see how it answers them. What there is for it: the module's own tests; the
+  sha256, which shows that the program is the one the module names, and not that it is safe; and that
+  a person is told, as a module with a helper is added, that it runs with their rights. Someone
+  who writes another language for a helper has to shut its sets in too, and nothing in susynth
+  makes them.
 
 The rest of this describes A.
 
@@ -58,13 +74,14 @@ The rest of this describes A.
 Two crossings, and both exist in some form today.
 
 ```
- set ──▶ language (sandbox) ──events, with times──▶ susynth ──events──▶ helper ──sound──▶ mixer
-                ▲                                      │
-                └──────── "run this", "give me up to T", "this came in" ┘
+ set ──▶ helper: language (sandbox) ──events, with times──▶ susynth ──events──▶ helper: synths ──sound──▶ mixer
+                      ▲                                        │
+                      └──── "run this", "give me up to T", "this came in" ┘
 ```
 
-**Language to susynth.** Plain data in JSON, through the three functions a reader exports now
-(`kit/modwire`). It is a new ability, asked of an instance of its own, so that the editor's
+**Language to susynth.** Plain data in JSON (`kit/modwire`): the questions a reader in susynth's
+sandbox is asked through three functions, here on lines to the helper and back (`kit/langhelp`),
+which asks its own sandbox. The line adds about a quarter of a millisecond to a question. It is a new ability, asked of an instance of its own, so that the editor's
 questions never wait for the music. As with `lang.Expander`, a module may keep it in a file of
 its own. Sonic Pi would not: the reader's file is opened twice.
 
@@ -149,7 +166,7 @@ first three in susynth-sonicpi's own sandbox and the last two in the trial's:
 | --- | --- | --- |
 | a loop with no `sleep`; `while true; end` | the runtime's own count of steps: only that loop ends, and its line is named | under 10 ms |
 | 900 MB in one string | the memory limit: only that loop ends | 6 ms |
-| a loop that rescues every error and tries again; a slow regular expression; `7**(10**7)`; sorting 5 million numbers | nothing in Ruby: susynth's two-second limit | 2 s, then a restart |
+| a loop that rescues every error and tries again; a slow regular expression; `7**(10**7)`; sorting 5 million numbers | nothing in Ruby: the two-second limit, which the helper keeps, and susynth should the helper not | 2 s, then a restart |
 | `play` with `sleep 0.0001` | **nothing.** Each step answers, but 10 seconds of music took 31 to work out | never |
 | 100 new threads every tenth of a second | the memory limit, and not cleanly: the answer was broken | 0.4 s of music |
 
@@ -158,16 +175,17 @@ So A needs, besides the count and the two seconds: a limit on events in a second
 loop after 0.25 s by the clock, which would make a render depend on how busy the machine is.
 In a module it should go by the count alone.
 
-A restart took 0.4 s and loses each loop's count and random place. To make it rare, a change
+A restart took 0.4 s (as built, 22 ms, where the helper itself goes on) and loses each loop's count and random place. To make it rare, a change
 can be tried first in a second copy that nobody hears, as Glicol's changes are. That copy
-costs about 125 MB more.
+costs about 125 MB more (as built, about 30 MB as it is opened).
 
 ## What makes the sound
 
 **Sonic Pi's synths and samples are the module's.** They exist, as Go, in susynth-sonicpi's
-`internal/synth`: 66 synths that play a pitch, besides the drums, and 206 samples (34 MB). The
+`internal/synth`: 66 synths that play a pitch, besides the drums, and 206 samples (34 MB). (41 of the
+synths and 195 of the samples turned out to have a clear licence, and only those go in.) The
 package imports nothing else of that program, and builds alone. It moves into the module's
-helper. The samples go in `samples.zip`, as Glicol's do, inside the 64 MiB limit.
+helper. The samples go in `samples.zip`, inside the 64 MiB limit.
 
 **Effects are the 40 the module has.** `with_fx` in the code and `# lead through reverb` in a
 comment would use the same code in the same helper. Two things are missing there today:
@@ -196,7 +214,7 @@ module is built.
 | the `memset` patch | done to the file as it is built |
 | stand-ins for the JavaScript bridge | merged into the file as it is built |
 | a time limit on each call | readers have it. It costs Ruby about a quarter more: 2.5% of a core against 2.0% |
-| **an allocator that grows memory in place** | **needed, and only susynth can give it.** wazero calls this experimental |
+| **an allocator that grows memory in place** | **needed, and only what runs the sandbox can give it:** the helper, now. wazero calls this experimental |
 
 What came out:
 
@@ -233,8 +251,12 @@ What I do not know:
 | the reader's sandbox, its limits and its wire (`internal/modhost`, `kit/modwire`) | memory that grows in place; a start again after a hang, with what was playing (a reader that stops is started again, and has nothing to go on with); questions about playing |
 | `internal/modengine`, for engines that give sound | nothing: a notes language does not use it |
 | `kit/fxhelp` and `kit/fx`: effects in a helper | voices, and parts that hold their own effects |
-| `kind`: `language` or `effects`, one or the other | a module that is both: a language may list a helper, but its helper is not looked for |
+| `kind`: `language` or `effects`, and since form 2 of `module.json` `both` | nothing: a module that is both was missing here |
 | tests every language must pass (`langtest`) | tests of a player asked ahead: the same events however often it is asked, none before their time |
+
+Built since, by 27 December: what plays such a language ahead of the sound (`internal/ahead`),
+its questions (`lang.NotePlayer`), its tests (`langtest.CheckNotes`), memory that grows in place,
+and a language in a helper (`kit/langhelp`, `internal/langhost`). A module's own voices are not.
 
 `docs/modules.md` says a language's reader is asked with no more than a clock. That stays true.
 
@@ -254,7 +276,7 @@ Facts, as the files say them. None of this is advice.
 | CRuby | Ruby's licence or 2-clause BSD; parts with notices of their own | A, B, C: in the module's file |
 | ruby.wasm | MIT, with a `NOTICE` for LibYAML, zlib, wasi-libc, OpenSSL and wasi-vfs | A, B, C |
 | Binaryen, used to build the file | Apache 2.0; it is not in the file | A, B, C |
-| susynth-sonicpi's runtime and synths | Apache 2.0, as that repository says | A, B; C the runtime only |
+| susynth-sonicpi's runtime and synths | GPL-3.0, as that repository has said since 25 December 2026 (Apache 2.0 before) | A, B; C the runtime only |
 | the Sonic Pi module | GPL-3.0; its README gives the reason: its filters follow SuperCollider's, which is GPL-3.0 | A, B |
 | Sonic Pi | AGPL 3.0 or later as a whole, and its parts under licences of their own: most of the desktop app's code is under MIT. By its `LICENSE.md` as read on 25 December 2026. Which file the random tables come from was not looked up here | the random tables |
 | Sonic Pi's samples | CC0, as their README says | A, B, C |
@@ -262,14 +284,17 @@ Facts, as the files say them. None of this is advice.
 Three things follow for the owner to weigh:
 
 - The synths follow SuperCollider's formulas as the effects do, and say so in their comments
-  (`native.go`), yet susynth-sonicpi is Apache 2.0. The effects were moved to GPL-3.0 for that
-  reason. The same question is open for the synths.
-- In A, GPL code runs only in the helper, a program of its own. In B it would run inside
+  (`native.go`). The effects were moved to GPL-3.0 for that reason, and susynth-sonicpi, with the
+  synths, is under GPL-3.0 as a whole too.
+- In A, GPL code runs only in the helper, a program of its own. (The language is under GPL-3.0 in
+  the module, so this holds since the language is in the helper too.) In B it would run inside
   susynth's own process.
 - `module.json` has one `license` for the whole module, where A would have files under
   different ones.
 
 ## What to decide
+
+Decided on 27 December 2026: A, with the language in the helper (1), and one module for both (5).
 
 1. A, B or C; and if A, whether to stop first at C.
 2. Whether 260 MB and a 15-second first start are acceptable for this module.

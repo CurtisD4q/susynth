@@ -101,9 +101,8 @@ func inSetsFolder(p string) bool {
 func complete(typed string) (string, []string) {
 	if !looksLikePath(typed) {
 		var names []string
-		ents, _ := os.ReadDir(paths.SetsDir())
-		for _, e := range ents {
-			if n := chosen.SetName(e.Name()); chosen.IsSet(e.Name()) && strings.HasPrefix(n, typed) {
+		for _, file := range chosen.SetsIn(paths.SetsDir()) {
+			if n := chosen.SetName(file); strings.HasPrefix(n, typed) {
 				names = append(names, n)
 			}
 		}

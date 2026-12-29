@@ -76,7 +76,7 @@ func open(t *testing.T, wait time.Duration) (*Host, *logs) {
 func TestAnEffectOfAHelper(t *testing.T) {
 	h, _ := open(t, 0)
 	names := h.Names()
-	if len(names) != 4 || names[0] != "test_crash" || names[3] != "test_key" || h.DefaultMix("test_half") != 0.25 || h.DefaultMix("nothing") != 1 {
+	if len(names) != 6 || names[0] != "test_crash" || names[4] != "test_key" || h.DefaultMix("test_half") != 0.25 || h.DefaultMix("nothing") != 1 {
 		t.Fatalf("names: %v", names)
 	}
 	if h.New("nothing", 48000, nil) != nil {
@@ -160,6 +160,84 @@ func TestAHelperThatStopsIsStartedAgain(t *testing.T) {
 	}
 }
 
+// A helper that hangs is ended and started again, and its effects are made
+// again with the options they had. It is waited for once, by one effect. One
+// that hangs again and again is let be.
+func TestAHelperThatHangsIsStartedAgain(t *testing.T) {
+	h, l := open(t, time.Second)
+	half := h.New("test_half", 48000, map[string]float64{"gain": 0.5})
+	half.Set(map[string]float64{"gain": 3})
+	in, out := []float32{0.5, 0.25}, make([]float32, 2)
+	freeze := func() {
+		t.Helper()
+		var f fx.Unit
+		for until := time.Now().Add(10 * time.Second); f == nil; time.Sleep(10 * time.Millisecond) {
+			if f = h.New("test_freeze", 48000, nil); time.Now().After(until) {
+				t.Fatal("no effect to freeze it with")
+			}
+		}
+		defer Free(f)
+		start := time.Now()
+		f.Process(out, in)
+		if took := time.Since(start); out[0] != 0.5 || took > 2*time.Second {
+			t.Errorf("as it hung: %v after %v", out, took)
+		}
+		if gave := f.(*unit).Unanswered(); gave < 500*time.Millisecond || f.(*unit).Unanswered() != 0 {
+			t.Errorf("it waited %v for no answer", gave)
+		}
+		start = time.Now()
+		if half.Process(out, in); time.Since(start) > 500*time.Millisecond {
+			t.Errorf("another effect waited too: %v", time.Since(start))
+		}
+	}
+	for n := range mostHung {
+		freeze()
+		for until := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+			if half.Process(out, in); out[0] == 1.5 {
+				break
+			}
+			if out[0] != 0.5 || time.Now().After(until) {
+				t.Fatalf("the effect was not made again: %v, said %v", out, l.lines)
+			}
+		}
+		l.Lock()
+		said := strings.Count(strings.Join(l.lines, "\n"), "did not answer: the program was ended and started again")
+		l.Unlock()
+		if said != n+1 {
+			t.Errorf("said %d times, want %d: %v", said, n+1, l.lines)
+		}
+	}
+	freeze()
+	for until := time.Now().Add(10 * time.Second); !l.has("again and again: the program is ended and not started again"); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(until) {
+			t.Fatalf("it is not said that it is let be: %v", l.lines)
+		}
+	}
+	if half.Process(out, in); out[0] != 0.5 {
+		t.Errorf("with no helper: %v", out)
+	}
+}
+
+// An effect that answers after its time is heard again once it has, as it
+// is set by then, and its helper is not ended for it.
+func TestAnEffectThatIsLateComesBack(t *testing.T) {
+	h, l := open(t, 300*time.Millisecond)
+	late := h.New("test_late", 48000, map[string]float64{"gain": 2})
+	in, out := []float32{0.5, 0.25}, make([]float32, 2)
+	if late.Process(out, in); out[0] != 0.5 {
+		t.Errorf("before it answered: %v", out)
+	}
+	late.Set(map[string]float64{"gain": 4})
+	for until := time.Now().Add(10 * time.Second); out[0] != 2; time.Sleep(20 * time.Millisecond) {
+		if late.Process(out, in); out[0] != 2 && out[0] != 0.5 || time.Now().After(until) {
+			t.Fatalf("it is at %v", out)
+		}
+	}
+	if l.has("started again") {
+		t.Errorf("said: %v", l.lines)
+	}
+}
+
 // The memory an effect shares with its helper has no file once both have it
 // open, in a helper started again too: nothing is left to take away when
 // susynth ends.
@@ -169,17 +247,19 @@ func TestTheSharedMemoryHasNoFile(t *testing.T) {
 	in, out := []float32{0.5, 0.25}, make([]float32, 2)
 	check := func(when string) {
 		t.Helper()
-		if _, err := os.Stat(half.reg.Path); !os.IsNotExist(err) {
-			t.Errorf("%s: %s is there (%v)", when, half.reg.Path, err)
+		if to, err := os.Readlink(half.reg.Path); err == nil && strings.Contains(to, "memfd:") {
+			t.Errorf("%s: %s is there (%s)", when, half.reg.Path, to)
+		} else if _, err := os.Stat(half.reg.Path); err == nil && !strings.HasPrefix(half.reg.Path, "/proc/") {
+			t.Errorf("%s: %s is there", when, half.reg.Path)
 		}
 		if half.Process(out, in); out[0] != 0.25 {
 			t.Errorf("%s: %v", when, out)
 		}
 	}
 	check("a new effect")
-	first := half.reg.Path
+	first := half.reg
 	h.New("test_crash", 48000, nil).Process(out, in) // ends the helper
-	for until := time.Now().Add(10 * time.Second); half.reg.Path == first; time.Sleep(20 * time.Millisecond) {
+	for until := time.Now().Add(10 * time.Second); half.reg == first; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(until) {
 			t.Fatal("the effect was not made again")
 		}

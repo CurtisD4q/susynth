@@ -49,6 +49,11 @@ func hearCmd(args []string) int {
 	if !ok {
 		return 1
 	}
+	// its JavaScript may write its chains, and its sections
+	code, notes, back := live.Written(playing, code)
+	if printNotes(in, notes) > 0 {
+		return 1
+	}
 	if *only != "" {
 		alone, err := oneSection(code, *only)
 		if err != nil {
@@ -57,10 +62,21 @@ func hearCmd(args []string) int {
 		}
 		code = alone
 	}
-	out, err := hearing(in, code, *only, *whole)
+	var at lineAt
+	if back != nil {
+		at = back.Line
+	}
+	out, err := hearing(in, code, *only, *whole, at)
 	if err != nil {
 		fmt.Fprintln(stderr, "susynth hear:", err)
 		return 1
+	}
+	if back != nil {
+		for i := range out.Findings {
+			if l := out.Findings[i].Line; l > 0 {
+				out.Findings[i].Line = back.Line(l)
+			}
+		}
 	}
 	if *asJSON {
 		return printJSON(out, 0)

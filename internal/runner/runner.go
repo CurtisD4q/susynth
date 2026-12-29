@@ -26,6 +26,13 @@ package runner
 
 import "github.com/CurtisD4q/susynth/kit/lang"
 
+// HasVoices reports whether r is a language that gives notes and brings the
+// voices that sound them.
+func HasVoices(r Runner) bool {
+	v, ok := r.(interface{ HasVoices() bool })
+	return ok && v.HasVoices()
+}
+
 // Runner is a language as the sequencer runs it.
 type Runner interface {
 	// Reader is the language's reader: what a set says is asked of the
@@ -130,6 +137,29 @@ type InputAsker interface {
 type Counter interface {
 	Pending() int
 	NotNumbers() int64
+}
+
+// Sayer is a Player whose language says things as it plays, beside its
+// sound and its notes: what a set has it say, and what went wrong (a
+// lang.EventSaid or a lang.EventMistake each). Said gives those since the
+// last asking; it is asked by the thread that renders, and must not wait.
+type Sayer interface {
+	Said() []lang.Event
+}
+
+// Setter is a Player that is told which set the code it is given from here on
+// is of, by a number: the same for a set that is run again as it is changed,
+// and another for another file. A language that keeps things of a set from one
+// run to the next (its loops, its counts, its place) is a new copy for another.
+type Setter interface {
+	OfSet(set int)
+}
+
+// Unheard is a Player that is told when its sound is made for a file and
+// not for the ear: nothing is lost then by waiting, and one that asks
+// another for its notes waits for them.
+type Unheard interface {
+	Unheard(unheard bool)
 }
 
 // Mixer is a Player that gives its whole sound as one, as its engine

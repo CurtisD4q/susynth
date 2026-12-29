@@ -2,6 +2,8 @@ package ui
 
 import (
 	"strings"
+
+	"github.com/CurtisD4q/susynth/internal/live"
 )
 
 // evalAlone (Alt+e) runs the chain the cursor is in alone: it, and the
@@ -16,7 +18,7 @@ func (a *App) evalAlone() {
 		return
 	}
 	before := ""
-	if a.seq.Running() {
+	if a.seq.Running() && a.sameTongue() {
 		before = a.lastRunText
 	}
 	mover, has := a.partMover()
@@ -29,6 +31,7 @@ func (a *App) evalAlone() {
 		a.say(c.Name+" cannot be run alone: with a ; between chains, or a ` that runs over lines, one chain's lines cannot be told from the next's — Alt+Enter runs them all", true)
 		return
 	}
+	code = live.AsOptional(a.language(), now, code)
 	a.give(code, a.ed.row+1, false)
 	msg := c.Name
 	if len(with) > 0 {

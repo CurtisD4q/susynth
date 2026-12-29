@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/fx"
@@ -210,5 +212,91 @@ func TestOfChainsThatGoAtOnceTheSameAreKept(t *testing.T) {
 		if len(e.chainFX) != kept || !slices.Equal(e.goneFX, want) {
 			t.Fatalf("with nothing changed %d are kept, in the order %v", len(e.chainFX), e.goneFX)
 		}
+	}
+}
+
+// slow is an effect in a helper that does not answer: it is waited for, and
+// the sound goes by it.
+type slow struct {
+	half
+	most, gave time.Duration
+}
+
+func (s *slow) Process(out, in []float32) {
+	time.Sleep(s.most)
+	s.gave, s.most = s.gave+s.most, 0
+	copy(out, in)
+}
+
+func (s *slow) Unanswered() time.Duration {
+	d := s.gave
+	s.gave = 0
+	return d
+}
+
+type slows struct{ halves }
+
+func (slows) New(string, float64, map[string]float64) fx.Unit {
+	return &slow{most: 700 * time.Millisecond}
+}
+
+// A dropout that comes of waiting for an effect that does not answer is
+// said to, and not to be the system's.
+func TestADropoutOfAnEffectThatHangs(t *testing.T) {
+	old := UseEffects(slows{})
+	defer UseEffects(old)
+	tried(t, func() string {
+		e := New()
+		e.SetChains(&toneFeed{names: []string{"lead"}, level: 0.1})
+		e.SetChainPlugs(map[string]ChainPlug{"lead": {FX: []ChainFX{{FX: "half"}}}})
+		e.Play()
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		e.Run(ctx, func([]float32) error {
+			if e.Snapshot().Underruns >= 1 {
+				cancel()
+			}
+			return nil
+		}, 0)
+		if v := e.Snapshot(); v.DropCause != DropEffect {
+			return fmt.Sprintf("%d dropouts, the last said to be %q", v.Underruns, v.DropCause.Short())
+		}
+		return ""
+	})
+}
+
+// shifts is a source that has a pitch_shift, and keeps what it was made with.
+type shifts struct {
+	halves
+	made []map[string]float64
+}
+
+func (s *shifts) New(_ string, _ float64, o map[string]float64) fx.Unit {
+	s.made = append(s.made, maps.Clone(o))
+	return &half{}
+}
+
+// A render gives an effect the options that the code has, and no others: so it sounds
+// as it does live.
+func TestARenderGivesAnEffectWhatIsHeardLive(t *testing.T) {
+	src := &shifts{}
+	old := UseEffects(src)
+	t.Cleanup(func() { UseEffects(old) })
+	e := New()
+	o := map[string]float64{"pitch": 7}
+	e.builtinFX(nil, "pitch_shift", o, false)
+	asked := false
+	err := e.RenderOffline(0.05, func(float64) error {
+		if !asked {
+			asked = true
+			e.builtinFX(nil, "pitch_shift", o, false)
+		}
+		return nil
+	}, func([]float32) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(src.made) != 2 || !maps.Equal(src.made[0], o) || !maps.Equal(src.made[1], o) {
+		t.Errorf("live, and in a render: %v", src.made)
 	}
 }

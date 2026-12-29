@@ -165,14 +165,18 @@ func (a *App) screen(p page) *mint.Screen {
 // canLeave is asked before Mint closes a screen. Only quitting loses the
 // editor: moving between pages keeps the code, so that is not asked about.
 func (a *App) canLeave(c *mint.Ctx) bool {
-	if !a.quit || !a.dirty {
+	if !a.quit {
 		return true
 	}
-	if c.Confirm("Quit without saving?", "The code in the editor has changes that are not saved. ^S saves them.") {
-		return true
+	if a.dirty && !c.Confirm("Quit without saving?", "The code in the editor has changes that are not saved. ^S saves them.") {
+		a.quit = false
+		return false
 	}
-	a.quit = false
-	return false
+	if a.exports.writing() && !c.Confirm("Quit while the export is written?", "The sound that is being exported is not finished: quitting now, there will be no file of it.") {
+		a.quit = false
+		return false
+	}
+	return true
 }
 
 // setPage makes p the page shown, with its lists read afresh.
@@ -331,16 +335,12 @@ func (a *App) poll(s *mint.Screen) bool {
 	changed := func() bool { // something was said, or the set was changed for the person
 		return !a.statusAt.Equal(said) || a.editN != edits
 	}
-	select {
-	case err := <-a.audioFail:
-		a.say("audio output stopped ("+err.Error()+") — switched to silent; Alt+a picks another", true)
-		a.startAudio("none")
-	default:
-	}
+	a.pollAudio()
 	a.pollDrag()
 	a.pollKeyMenu()
 	a.pollSeq()
 	a.pollViews()
+	a.holdPlugs()
 	a.pollSound(time.Now())
 	a.pollSet(time.Now())
 	a.pollTap()
@@ -427,8 +427,9 @@ func (a *App) badges() []mint.Badge {
 	} else {
 		out = append(out, mint.Badge{Text: "rec off", Kind: mint.BadgeIdle, Lead: true})
 	}
-	if a.seq != nil && !a.seq.IsReady() {
-		// Glicol is still starting (compiling, on a first run): code waits for it
+	if a.seq != nil && (!a.seq.IsReady() || a.seq.Waiting()) {
+		// Glicol is still starting (compiling, on a first run): code waits for it.
+		// Or the language of the set just run is, beside what plays
 		out = append(out, mint.Badge{Text: a.seq.Status(), Kind: mint.BadgeWarn})
 	}
 	if v.Underruns > 0 {
@@ -737,6 +738,7 @@ var dropWord = map[engine.DropCause]string{
 	engine.DropWaitedNoRT: "no real-time priority",
 	engine.DropWaited:     "held up by the system",
 	engine.DropOutput:     "output buffer",
+	engine.DropEffect:     "an effect hung",
 }
 
 // noteDropouts explains a dropout's cause, with its fix, the first time
@@ -778,6 +780,8 @@ func (a *App) dropWhy(c engine.DropCause, load float64) string {
 			return fmt.Sprintf("buffer too small (%d ms) — Settings › Low-latency buffer", audio.LowLatencyBuffer().Milliseconds())
 		}
 		return "the sound server ran dry with sound ready"
+	case engine.DropEffect:
+		return "an effect did not answer in time — the log has more"
 	}
 	return "cause unknown"
 }

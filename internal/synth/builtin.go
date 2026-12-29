@@ -8,11 +8,8 @@ import (
 	"github.com/CurtisD4q/min-media/flac"
 )
 
-// SampleSet is named sounds that come with a language and are not the
-// person's own: Glicol's samples, the ones glicol.org loads, so code that
-// uses \808bd or \guitar plays the sound it plays there. Each is a FLAC
-// file, decoded the first time it is played. A set of them is brought by a
-// module (AddSampleSet).
+// SampleSet is named sounds that a module brings and are not the
+// person's own. Each is a FLAC file, decoded the first time it is played.
 type SampleSet interface {
 	// Names are the samples it has.
 	Names() []string
@@ -76,8 +73,8 @@ func builtinInfo() map[string]flac.Info {
 	return builtin.info
 }
 
-// BuiltinSamples lists the names of the samples that come with a language
-// (Glicol's), from every set the program knows.
+// BuiltinSamples lists the names of the samples the modules bring, from
+// every set the program knows.
 func BuiltinSamples() []string {
 	in := builtinInfo()
 	out := make([]string, 0, len(in))
@@ -88,13 +85,13 @@ func BuiltinSamples() []string {
 	return out
 }
 
-// IsBuiltinSample reports whether name is one of Glicol's own samples.
+// IsBuiltinSample reports whether name is a sample a module brings.
 func IsBuiltinSample(name string) bool {
 	_, ok := builtinInfo()[name]
 	return ok
 }
 
-// BuiltinWord is the word New plays one of Glicol's samples by (\pad is
+// BuiltinWord is the word New plays a module's sample by (\pad is
 // "@sp.pad"), decoding it the first time.
 func BuiltinWord(name string) (string, error) {
 	k, err := builtinKey(name)
@@ -158,7 +155,7 @@ func decodeBuiltin(name string) (*Sample, error) {
 }
 
 // SampleSeconds is how long a sample name plays at rate 1, if it is known
-// without loading it: one of Glicol's samples or a loaded bank.
+// without loading it: a module's sample or a loaded bank.
 func SampleSeconds(name string) (float64, bool) {
 	if s := findSample(name, 0); s != nil && s.Seconds() > 0 {
 		return s.Seconds(), true

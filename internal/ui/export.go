@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
@@ -34,13 +36,16 @@ func (a *App) askExport() {
 // of sections that does not go round is as long as its sections, and a
 // little more for what rings on; anything else is half a minute.
 func (a *App) exportSeconds() int {
-	set := a.song()
+	code, _, _ := live.WithJS(a.tongue().run, a.ed.Text()) // it may write the sections, or say the tempo
+	set := a.songOf(code)
 	if len(set.Song.Sections) == 0 || set.Song.Repeat {
 		return 30
 	}
 	bpm := set.Tempo
 	if bpm == 0 {
-		bpm = a.eng.BPM()
+		if bpm = a.eng.BPM(); a.seq != nil {
+			bpm = a.seq.Base()
+		}
 	}
 	return max(1, min(maxExportSeconds, int(math.Ceil(set.Song.Seconds(bpm)))+4))
 }
@@ -87,7 +92,8 @@ func (a *App) exportSound(typed string) {
 		return
 	}
 	code := a.ed.Text()
-	if ns := a.seq.Check(code); len(ns) > 0 {
+	in := a.tongue()
+	if ns := a.checked(in, code); len(ns) > 0 {
 		a.errs = nil
 		for _, n := range ns {
 			a.errs = append(a.errs, codeErr{Line: n.Line - 1, Text: n.Text})
@@ -95,10 +101,13 @@ func (a *App) exportSound(typed string) {
 		a.say(a.w("cannot export: {Lang} refuses the code (see the line marked)"), true)
 		return
 	}
+	base := a.seq.Base()      // the tempo it is heard at, where it names none
 	state := a.stateNow(file) // the mix and the plug-ins' sounds, as they are now
 	format := strings.TrimPrefix(strings.ToLower(filepath.Ext(file)), ".")
 	a.say(fmt.Sprintf("exporting %d seconds of sound as %s…", seconds, strings.ToUpper(format)), false)
+	ctx, done := a.exports.begin()
 	go func() {
+		defer done()
 		msg, isErr := func() (string, bool) {
 			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 				return "export failed: " + err.Error(), true
@@ -108,7 +117,7 @@ func (a *App) exportSound(typed string) {
 			e.SetSnapshots(state.Snapshots) // for the set's // move … snapshot lines
 			var warned []string
 			if a.songOf(code).UsesPlugins() {
-				done, err := export.Plugins(e, state.Plugins, func(text string) { warned = append(warned, text) })
+				done, err := export.Plugins(e, in.run.Reader(), state.Plugins, a.w, func(text string) { warned = append(warned, text) })
 				if err != nil {
 					warned = append(warned, a.w("plug-ins cannot run for an export here, so {Lang}'s own sound plays for them: ")+err.Error())
 				}
@@ -121,9 +130,9 @@ func (a *App) exportSound(typed string) {
 			var ns []live.Note
 			var tags export.Tags // what the set says it is
 			tags.Title, tags.Artist, tags.Album = a.songOf(code).Tags()
-			rep, err := export.WriteTagged(file, target, tags, func(write func([]float32) error) error {
+			rep, err := export.WriteTagged(ctx, file, target, tags, func(write func([]float32) error) error {
 				var rerr error
-				ns, rerr = live.Render(e, paths.CacheDir(), code, float64(seconds), write)
+				ns, rerr = live.RenderAt(in.run, e, paths.CacheDir(), base, code, float64(seconds), write)
 				if rerr == nil && slices.ContainsFunc(ns, func(n live.Note) bool { return n.Kind == "err" || n.Kind == "ask" }) {
 					rerr = errors.New("the set does not play") // nothing is written, and a file already there stays
 				}
@@ -155,8 +164,59 @@ func (a *App) exportSound(typed string) {
 			if len(warned) > 0 {
 				msg += " · " + warned[0]
 			}
-			return msg, len(warned) > 0 || (rep.Mastered && !rep.Reached)
+			without := absentFrom(ns)
+			return without + msg, without != "" || len(warned) > 0 || (rep.Mastered && !rep.Reached)
 		}()
 		a.later(msg, isErr)
 	}()
+}
+
+// exports are the exports of sound that are being written. One that is
+// still written when susynth closes is stopped, and waited for: stopped, it
+// takes away what it has written, and ended without that it would leave a
+// hidden file as large as the sound beside the one it was to write.
+type exports struct {
+	mu   sync.Mutex
+	ctx  context.Context
+	stop context.CancelFunc
+	busy int
+}
+
+// begin is called when an export begins: ctx is done when it is to stop,
+// and done is called when it has ended. One begun after end is stopped
+// from the first.
+func (x *exports) begin() (ctx context.Context, done func()) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.ctx == nil {
+		x.ctx, x.stop = context.WithCancel(context.Background())
+	}
+	x.busy++
+	return x.ctx, func() {
+		x.mu.Lock()
+		x.busy--
+		x.mu.Unlock()
+	}
+}
+
+// writing says whether an export is being written.
+func (x *exports) writing() bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return x.busy > 0
+}
+
+// end stops the exports that are being written, and waits until they have
+// cleared up: a moment, and no longer than most.
+func (x *exports) end(most time.Duration) {
+	x.mu.Lock()
+	stop := x.stop
+	x.mu.Unlock()
+	if stop == nil {
+		return
+	}
+	stop()
+	for until := time.Now().Add(most); x.writing() && time.Now().Before(until); {
+		time.Sleep(5 * time.Millisecond)
+	}
 }

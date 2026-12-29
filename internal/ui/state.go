@@ -17,6 +17,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/songstate"
+	"github.com/CurtisD4q/susynth/internal/soundfile"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
@@ -28,13 +29,15 @@ import (
 // state is taken up, and one with none is asked about), unpacked from a
 // pack (the same, but a pack without a state has none to ask for), or
 // brought in while performing (the master mixer, the settings and the
-// view stay as the performer has them).
+// view stay as the performer has them), or named as susynth was begun
+// (nothing is asked).
 type opening int
 
 const (
 	opened opening = iota
 	unpacked
 	performed
+	begun
 )
 
 // sideNames are the panes beside the code, as a state file names them.
@@ -50,13 +53,14 @@ func (a *App) stateNow(setPath string) *songstate.State {
 	set := a.songOf(text)
 	tracks := map[string]engine.TrackMix{}
 	maps.Copy(tracks, a.startMix)
-	maps.Copy(tracks, a.eng.TrackMixes())
+	mix := a.eng.HandMix() // what a move did is the set's, and not kept beside it
+	maps.Copy(tracks, mix.Tracks)
 	for name := range tracks {
 		if !inSet(set, name) {
 			delete(tracks, name)
 		}
 	}
-	st.Mix = &songstate.Mix{Master: a.eng.Mixer().Controls(), Tracks: tracks}
+	st.Mix = &songstate.Mix{Master: mix.Master, Tracks: tracks}
 	st.Snapshots = a.snapshots
 	st.Settings = &songstate.Settings{BPM: a.cfg.BPM, ChangeOn: a.changeOn()}
 	st.View = &songstate.View{Row: a.ed.row, Col: a.ed.col, Top: a.ed.top, Left: a.ed.left, Side: sideNames[a.side], CodeOnly: a.cfg.CodeOnly}
@@ -67,7 +71,13 @@ func (a *App) stateNow(setPath string) *songstate.State {
 	st.Plugins = a.songPlugs
 	if a.plugs != nil {
 		// one never touched by hand is what the code makes it: nothing to keep
+		away := a.plugs.Away() // asked first: one that is ready meanwhile is in both, and what it gives counts
 		if saved := a.plugs.Save(); a.plugTouched {
+			for name, was := range away {
+				if _, now := saved[name]; !now {
+					saved[name] = was
+				}
+			}
 			st.Plugins = saved
 		}
 	}
@@ -111,11 +121,35 @@ func (a *App) saveState(setPath string) bool {
 		return false
 	}
 	a.stateTheirs = theirs
-	os.Remove(plughost.SavedPath(setPath))
+	a.oldSoundsKept = letOldSoundsGo(setPath, theirs.Unread != "")
 	a.startMix, a.songPlugs, a.songFavs = st.Mix.Tracks, st.Plugins, st.Favourites
 	a.eng.SetStartMix(a.startMix)
-	a.plugTouched = false
+	if a.plugs != nil {
+		a.plugs.Kept(a.songPlugs) // one that is let go, or started afresh, comes back as it was saved
+	}
+	a.plugsUntouched()
 	return true
+}
+
+// letOldSoundsGo takes away the file that earlier versions kept a set's
+// plug-in sounds in, now that they are in its state. Where they are not,
+// since that file could not be read, or was not looked at (unseen), it is
+// kept under a name of its own, which is given.
+func letOldSoundsGo(setPath string, unseen bool) (kept string) {
+	old := plughost.SavedPath(setPath)
+	if _, err := os.Stat(old); err != nil {
+		return ""
+	}
+	if _, err := plughost.ReadSaved(setPath); err != nil || unseen {
+		if kept, err = songstate.KeepAside(old, ".plugins.json"); err != nil {
+			return filepath.Base(old) // where it is
+		}
+	}
+	os.Remove(old)
+	if kept == "" {
+		return ""
+	}
+	return filepath.Base(kept)
 }
 
 // andList is a, b and c.
@@ -127,9 +161,16 @@ func andList(s []string) string {
 }
 
 // theirsSaid says what became of a state another susynth had saved for the
-// set since this one opened it or last saved it; nothing when none had.
+// set since this one opened it or last saved it, and of what was there and
+// could not be read; nothing when there was neither.
 func (a *App) theirsSaid() string {
 	said, t := "", a.stateTheirs
+	if t.Unread != "" {
+		said += " · the state that could not be read is kept in " + filepath.Base(t.Unread)
+	}
+	if a.oldSoundsKept != "" {
+		said += " · the plug-in sounds that were not read are kept in " + a.oldSoundsKept
+	}
 	if t.Kept != "" { // first: a narrow window cuts the end off
 		said += " · another susynth's " + andList(t.Clashed) + " is kept in " + filepath.Base(t.Kept)
 	}
@@ -239,11 +280,11 @@ func (a *App) openState(setPath, msg string, how opening) {
 	case err == nil:
 		left := a.useState(st, how)
 		a.knowState(setPath, st)
-		a.say(msg+" with its state"+leftOut(left)+a.toRun(), false)
+		a.say(msg+" with its state"+a.formerNames()+leftOut(left)+a.toRun(), false)
 	case errors.Is(err, os.ErrNotExist):
 		a.noState(setPath)
 		a.knowState(setPath, nil)
-		a.say(msg+a.toRun()+" · it has no state file: the mixer and settings are as they were", false)
+		a.say(msg+a.toRun()+" · it has no state file: the mixer and settings are as they were"+a.formerNames(), false)
 		if how == opened && a.cfg.AskState {
 			a.askForState()
 		}
@@ -252,6 +293,21 @@ func (a *App) openState(setPath, msg string, how opening) {
 		a.knowState(setPath, nil)
 		a.say(msg+", but not its state: "+err.Error(), true)
 	}
+}
+
+// formerNames says which files of the open set's are still under the name it
+// had before a language was added or taken away; nothing where none is.
+func (a *App) formerNames() string {
+	var files []string
+	for _, p := range []string{songstate.Path(a.setFile), soundfile.Path(a.setFile)} {
+		if strings.TrimSuffix(p, filepath.Ext(p)) != chosen.Stem(a.setFile) {
+			files = append(files, filepath.Base(p))
+		}
+	}
+	if len(files) == 0 {
+		return ""
+	}
+	return " (" + andList(files) + ", from before its name changed)"
 }
 
 func leftOut(n int) string {
@@ -350,6 +406,9 @@ func (a *App) openStateFile(typed string) {
 	}
 	setFile := songstate.SetPath(p)
 	text, err := readSetFile(setFile)
+	if err == nil && a.toLoad(setFile, func() { a.openStateFile(typed) }) {
+		return
+	}
 	if err == nil {
 		if err := a.speak(setFile); err != nil {
 			a.say(filepath.Base(setFile)+" was not opened: "+err.Error(), true)
@@ -363,7 +422,7 @@ func (a *App) openStateFile(typed string) {
 	a.putSet(setFile, text)
 	left := a.useState(st, opened)
 	a.knowState(setFile, st)
-	a.say("opened "+a.setName+" and its state"+leftOut(left)+a.toRun(), false)
+	a.say("opened "+a.setName+" and its state"+a.formerNames()+leftOut(left)+a.toRun(), false)
 	a.gotoPage(pagePlay)
 }
 

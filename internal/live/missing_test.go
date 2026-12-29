@@ -1,10 +1,12 @@
 package live
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/fx"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
@@ -35,8 +37,8 @@ func TestASetThatNeedsWhatIsNotHereIsNotPlayed(t *testing.T) {
 	NoModules = func() bool { return true }
 	t.Cleanup(func() { NoModules = nil })
 	if first := Missing(main.Reader(), set); len(first) != 3 || first[0].Line != 0 || !strings.Contains(first[0].Text, "this susynth has no modules added") ||
-		!strings.Contains(first[0].Text, "sonicpi (40 effects: https://github.com/CurtisD4q/susynth-sonicpi-module)") ||
-		!strings.Contains(first[0].Text, "glicol (the language of .glicol sets and 54 samples") {
+		!strings.Contains(first[0].Text, "sonicpi (the language of .rb sets, its synths and samples, 40 effects: https://github.com/CurtisD4q/susynth-sonicpi-module)") ||
+		!strings.Contains(first[0].Text, "glicol (the language of .glicol sets, its synths, and starter songs: ") {
 		t.Errorf("with no modules: %+v", first)
 	}
 	if got := Missing(main.Reader(), "lead: seq 60 >> sawsynth 0.01 0.2\n"); len(got) != 0 {
@@ -54,17 +56,10 @@ func TestASetThatNeedsWhatIsNotHereIsNotPlayed(t *testing.T) {
 	if got := Missing(main.Reader(), "// lead through sfizz\nlead: seq 60 >> sawsynth 0.01 0.2\n"); len(got) != 0 {
 		t.Errorf("a plug-in: %+v", got)
 	}
-	// a sample the Glicol module brings, with no samples but a person's own
-	const drums = "kick: seq 60 _ 60 _ >> sp \\808bd\n"
-	if got := Missing(main.Reader(), drums); len(got) != 0 {
-		t.Errorf("with the samples here: %+v", got)
-	}
-	oldSets := synth.UseSampleSets()
-	t.Cleanup(func() { synth.UseSampleSets(oldSets...) })
-	if got := Missing(main.Reader(), drums); len(got) != 1 || !strings.Contains(got[0].Text, `\808bd is not found: it is a sample the glicol module brings`) {
+	// a sample there is none of is not of a module: a set that names one plays
+	if got := Missing(main.Reader(), "kick: seq 60 _ 60 _ >> sp \\nosuch\n"); len(got) != 0 {
 		t.Errorf("a sample that is not here: %+v", got)
 	}
-	synth.UseSampleSets(oldSets...)
 	var out int
 	notes, err := Render(engine.New(), t.TempDir(), set, 1, func(b []float32) error { out += len(b); return nil })
 	if err != nil {
@@ -115,5 +110,51 @@ func TestASetIsNotPlayedPastAModuleWhoseEffectsDidNotStart(t *testing.T) {
 	}
 	if got := Missing(main.Reader(), none); len(got) != 0 {
 		t.Errorf("a set with no effect is played: %+v", got)
+	}
+}
+
+// A set that says its effects are optional is played without those that are
+// not here: its chains are heard as they are, a bus on one gives nothing, and
+// what it goes without is said once, however often it is run.
+func TestASetPlaysWithoutItsOptionalEffects(t *testing.T) {
+	old, oldNames := engine.UseEffects(fx.Join(synth.Routing{})), songmodel.EffectNames
+	songmodel.EffectNames = func() []string { return modules.EffectNames(engine.EffectNames()) }
+	t.Cleanup(func() { engine.UseEffects(old); songmodel.EffectNames = oldNames })
+	const plain = "a: sin 440 >> mul 0.1\nb: sin 220 >> mul 0.1\n"
+	const code = "// effects: optional\n// a through reverb room 0.9\n// bus far echo\n// a sends 1 to far\n// b through echo phase 0.25\n" + plain
+	sound := func(code string) (out []float32) {
+		notes, err := Render(engine.New(), testCache, code, 0.5, func(b []float32) error { out = append(out, b...); return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range notes {
+			if n.Kind == "err" {
+				t.Errorf("%+v", n)
+			}
+		}
+		return out
+	}
+	if a, b := sound(code), sound(plain); len(a) == 0 || !slices.Equal(a, b) {
+		t.Error("it does not sound as the set does with no effects")
+	}
+	s := New(engine.New(), testCache)
+	defer s.Close()
+	<-s.Ready()
+	s.Run(code, 1)
+	s.Run(code+"// a level 0.9\n", 2)
+	var said []string
+	for _, n := range s.Notes() {
+		if n.Warn {
+			said = append(said, n.Text)
+		}
+	}
+	if len(said) != 1 || !strings.HasPrefix(said[0], "the set plays without reverb, echo: effects the sonicpi module brings") {
+		t.Errorf("said: %q", said)
+	}
+	if n := s.Check(code); len(n) != 1 || !n[0].Warn || n[0].Kind != "log" || n[0].Text != said[0] {
+		t.Errorf("checked: %+v", n)
+	}
+	if got := Without(main.Reader(), strings.Replace(code, ": optional", ": optionally", 1)); got != "" {
+		t.Errorf("another line is taken for it: %q", got)
 	}
 }

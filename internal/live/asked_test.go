@@ -100,7 +100,7 @@ func (a asked) Pitches(code, part string) []int {
 }
 
 // asking is the main language, whose sequencer asks through ask.
-func asking(ask func(what string)) language { return language{asked{main.Runner, ask}} }
+func asking(ask func(what string)) language { return language{asked{main.Runner, ask}, main.name} }
 
 // The language may be a module, which can take its time: it is not asked
 // by a thread that holds the sequencer's lock (the screen and the ticks
@@ -203,7 +203,7 @@ func TestASweptTempoDoesNotAskAtEveryTick(t *testing.T) {
 	})
 	const code = "// bpm 120\n// humanise 6 level 15\nhat: seq 60 60 60 60 >> hh 0.05\n"
 	p := in.Rescore(code, "", 0, 120, 0, nil, 0)
-	f := &feed{in: in, bpm: 120}
+	f := newFeed(in, 120)
 	f.setCodeRenaming(p, []string{code}, nil, nil, 1, nil)
 	steps = 0
 	for i := range 100 {

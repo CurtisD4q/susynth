@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/fxhost"
+	"github.com/CurtisD4q/susynth/internal/modsamples"
+	"github.com/CurtisD4q/susynth/internal/modtest"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/kit/fpu"
 )
@@ -62,7 +64,7 @@ func TestASilentTailInTheHelperCostsNoMoreThanSound(t *testing.T) {
 		defer fxhost.Free(f)
 		in, out := make([]float32, 960), make([]float32, 960)
 		in[0] = 1
-		var took time.Duration
+		var took []time.Duration
 		for i := 0; i < 2600; i++ {
 			if noisy {
 				for j := range in {
@@ -72,26 +74,32 @@ func TestASilentTailInTheHelperCostsNoMoreThanSound(t *testing.T) {
 			began := time.Now()
 			f.Process(out, in)
 			if i >= 2400 { // the last two seconds of 26
-				took += time.Since(began)
+				took = append(took, time.Since(began))
 			}
 			in[0] = 0
 		}
-		return took
+		// a quarter of the blocks took no longer than this: on a busy
+		// machine a few that waited their turn are most of the sum
+		slices.Sort(took)
+		return took[len(took)/4]
 	}
 	if loud, quiet := cost(true), cost(false); quiet > 3*loud {
-		t.Errorf("a silent tail took %v, the same with sound %v", quiet, loud)
+		t.Errorf("a silent tail took %v a block, the same with sound %v", quiet, loud)
 	}
 }
 
-// The Glicol module brings the samples susynth says it does: what a set
-// is told to add for a sample that is not here is right.
-func TestTheGlicolModuleBringsWhatSusynthSaysItDoes(t *testing.T) {
-	a, err := glicolSamples()
+// The Glicol module brings no samples, and susynth knows of no module that
+// does: nobody is told to add one for a sample.
+func TestTheGlicolModuleBringsNoSamples(t *testing.T) {
+	src, err := modtest.Glicol.Source()
 	if err != nil {
 		t.Fatal(err)
 	}
-	k, _ := modules.BringsSample("808bd")
-	if got := a.Names(); !slices.Equal(got, k.Samples) {
-		t.Errorf("the module has\n%v\nand susynth says\n%v", got, k.Samples)
+	m, err := modules.Read(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, ok := m.Files[modsamples.Role]; ok {
+		t.Errorf("it brings %+v", f)
 	}
 }

@@ -648,6 +648,13 @@ func (z *SFZ) Play(key, velocity, chance float64) []SFZNote {
 	return out
 }
 
+// SampleKnown reports whether there is a sample for a word: one of the
+// person's own, or one that was made ready under that word.
+func SampleKnown(word string) bool {
+	name, idx := split(word)
+	return findSample(name, idx) != nil
+}
+
 // SampleLoaded reports whether a sample word's sound is in memory (a
 // sample that is not read from a file always is).
 func SampleLoaded(word string) bool {

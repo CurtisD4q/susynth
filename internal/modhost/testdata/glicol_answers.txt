@@ -144,9 +144,9 @@ fe44a8cccd89edae internal/live/testdata/compat/ok/glicol_0135.glicol, cut off mi
 fe44a8cccd89edae internal/live/testdata/compat/ok/glicol_api_sp.glicol: checked
 c1c6bc4785da209c internal/live/testdata/compat/ok/glicol_api_sp.glicol, cut off mid-way: read
 fe44a8cccd89edae internal/live/testdata/compat/ok/glicol_api_sp.glicol, cut off mid-way: checked
-d21d357e9630b3d0 internal/live/testdata/compat/ok/glicol_org_samples.glicol: read
+231bafa6d537793b internal/live/testdata/compat/ok/glicol_org_samples.glicol: read
 fe44a8cccd89edae internal/live/testdata/compat/ok/glicol_org_samples.glicol: checked
-912b81b18e723f3f internal/live/testdata/compat/ok/glicol_org_samples.glicol, cut off mid-way: read
+0b57def893c20894 internal/live/testdata/compat/ok/glicol_org_samples.glicol, cut off mid-way: read
 fe44a8cccd89edae internal/live/testdata/compat/ok/glicol_org_samples.glicol, cut off mid-way: checked
 df2eead5954713c1 internal/live/testdata/compat/ok/glicol_welcome.glicol: read
 fe44a8cccd89edae internal/live/testdata/compat/ok/glicol_welcome.glicol: checked
@@ -288,10 +288,6 @@ e066148088d932ae internal/live/testdata/compat/refused/no_such_node.glicol: read
 fe44a8cccd89edae internal/live/testdata/compat/refused/no_such_node.glicol: checked
 42c1e44009640b88 internal/live/testdata/compat/refused/no_such_node.glicol, cut off mid-way: read
 fe44a8cccd89edae internal/live/testdata/compat/refused/no_such_node.glicol, cut off mid-way: checked
-2942a05fdaf5c764 internal/live/testdata/compat/refused/no_such_sample.glicol: read
-fe44a8cccd89edae internal/live/testdata/compat/refused/no_such_sample.glicol: checked
-3f62b4dc9685aa8d internal/live/testdata/compat/refused/no_such_sample.glicol, cut off mid-way: read
-fe44a8cccd89edae internal/live/testdata/compat/refused/no_such_sample.glicol, cut off mid-way: checked
 9335bcb40e4c490d internal/live/testdata/compat/refused/pattern_no_bars.glicol: read
 fe44a8cccd89edae internal/live/testdata/compat/refused/pattern_no_bars.glicol: checked
 59484c82e876ae88 internal/live/testdata/compat/refused/pattern_no_bars.glicol, cut off mid-way: read
@@ -300,10 +296,14 @@ fe44a8cccd89edae internal/live/testdata/compat/refused/pattern_no_bars.glicol, c
 fe44a8cccd89edae internal/live/testdata/compat/refused/sendpass.glicol: checked
 1f950a15b62978b3 internal/live/testdata/compat/refused/sendpass.glicol, cut off mid-way: read
 fe44a8cccd89edae internal/live/testdata/compat/refused/sendpass.glicol, cut off mid-way: checked
-0c981fef406c0a80 internal/live/testdata/compat/refused/several_missing.glicol: read
-fe44a8cccd89edae internal/live/testdata/compat/refused/several_missing.glicol: checked
-d5538f7e856f2501 internal/live/testdata/compat/refused/several_missing.glicol, cut off mid-way: read
-fe44a8cccd89edae internal/live/testdata/compat/refused/several_missing.glicol, cut off mid-way: checked
+3c6e8e4ff89a0ad7 internal/live/testdata/compat/missing/no_such_sample.glicol: read
+fe44a8cccd89edae internal/live/testdata/compat/missing/no_such_sample.glicol: checked
+9d17f6fbb56cd153 internal/live/testdata/compat/missing/no_such_sample.glicol, cut off mid-way: read
+fe44a8cccd89edae internal/live/testdata/compat/missing/no_such_sample.glicol, cut off mid-way: checked
+4e082ca9767856dd internal/live/testdata/compat/missing/several_missing.glicol: read
+fe44a8cccd89edae internal/live/testdata/compat/missing/several_missing.glicol: checked
+59f509051ace1bcc internal/live/testdata/compat/missing/several_missing.glicol, cut off mid-way: read
+fe44a8cccd89edae internal/live/testdata/compat/missing/several_missing.glicol, cut off mid-way: checked
 67839f7302c4830c internal/live/testdata/sound/comments_mixing.glicol: read
 fe44a8cccd89edae internal/live/testdata/sound/comments_mixing.glicol: checked
 f098d2470eb8d49b internal/live/testdata/sound/comments_mixing.glicol, cut off mid-way: read
@@ -320,6 +320,10 @@ aec334c365e8e091 internal/live/testdata/sound/groove.glicol: read
 fe44a8cccd89edae internal/live/testdata/sound/groove.glicol: checked
 5a4702714288c600 internal/live/testdata/sound/groove.glicol, cut off mid-way: read
 7ab9eb969b374ae4 internal/live/testdata/sound/groove.glicol, cut off mid-way: checked
+6e4a77a9395a007d internal/live/testdata/sound/samples.glicol: read
+fe44a8cccd89edae internal/live/testdata/sound/samples.glicol: checked
+70fefde45e3b7610 internal/live/testdata/sound/samples.glicol, cut off mid-way: read
+fe44a8cccd89edae internal/live/testdata/sound/samples.glicol, cut off mid-way: checked
 c5c13a5f3498d53a internal/live/testdata/sound/sections.glicol: read
 fe44a8cccd89edae internal/live/testdata/sound/sections.glicol: checked
 6ab1a788ac91d805 internal/live/testdata/sound/sections.glicol, cut off mid-way: read
@@ -348,10 +352,10 @@ fe44a8cccd89edae glicol/presets/bass-sub.glicol, cut off mid-way: checked
 fe44a8cccd89edae glicol/presets/bell-glass.glicol: checked
 3338b0dcec5cf391 glicol/presets/bell-glass.glicol, cut off mid-way: read
 fe44a8cccd89edae glicol/presets/bell-glass.glicol, cut off mid-way: checked
-3b01906812632db5 glicol/presets/drums-808.glicol: read
-fe44a8cccd89edae glicol/presets/drums-808.glicol: checked
-60fac8b8315c746f glicol/presets/drums-808.glicol, cut off mid-way: read
-fe44a8cccd89edae glicol/presets/drums-808.glicol, cut off mid-way: checked
+03b5fc9a3fc7b232 glicol/presets/drums-beat.glicol: read
+fe44a8cccd89edae glicol/presets/drums-beat.glicol: checked
+dac9a788a93b90f5 glicol/presets/drums-beat.glicol, cut off mid-way: read
+fe44a8cccd89edae glicol/presets/drums-beat.glicol, cut off mid-way: checked
 f5aa3011f9e68bc5 glicol/presets/drums-hats.glicol: read
 fe44a8cccd89edae glicol/presets/drums-hats.glicol: checked
 a052826e5108c17e glicol/presets/drums-hats.glicol, cut off mid-way: read
@@ -400,21 +404,21 @@ fe44a8cccd89edae glicol/presets/pad-warm.glicol, cut off mid-way: checked
 fe44a8cccd89edae glicol/starters/template-ambient.glicol: checked
 855b9bacab5e4372 glicol/starters/template-ambient.glicol, cut off mid-way: read
 fe44a8cccd89edae glicol/starters/template-ambient.glicol, cut off mid-way: checked
-beecaf18b5e9b509 glicol/starters/template-dnb.glicol: read
+7daec9e07c07903f glicol/starters/template-dnb.glicol: read
 fe44a8cccd89edae glicol/starters/template-dnb.glicol: checked
-ee2f697aac338aeb glicol/starters/template-dnb.glicol, cut off mid-way: read
+41798e21db086e73 glicol/starters/template-dnb.glicol, cut off mid-way: read
 fe44a8cccd89edae glicol/starters/template-dnb.glicol, cut off mid-way: checked
-aade7b274b359ba9 glicol/starters/template-house.glicol: read
+555bcf76d34ad08e glicol/starters/template-house.glicol: read
 fe44a8cccd89edae glicol/starters/template-house.glicol: checked
-59f7a7e8f76da67a glicol/starters/template-house.glicol, cut off mid-way: read
+d0c7894fb95ff42b glicol/starters/template-house.glicol, cut off mid-way: read
 fe44a8cccd89edae glicol/starters/template-house.glicol, cut off mid-way: checked
-4e145c70690f95ed glicol/starters/template-lofi.glicol: read
+895d6aea77e2cbce glicol/starters/template-lofi.glicol: read
 fe44a8cccd89edae glicol/starters/template-lofi.glicol: checked
-7701ed5af31f4ce3 glicol/starters/template-lofi.glicol, cut off mid-way: read
+2c17b2d9337470eb glicol/starters/template-lofi.glicol, cut off mid-way: read
 fe44a8cccd89edae glicol/starters/template-lofi.glicol, cut off mid-way: checked
-592ae802324c9da2 glicol/starters/template-techno.glicol: read
+f1aab273989cf642 glicol/starters/template-techno.glicol: read
 fe44a8cccd89edae glicol/starters/template-techno.glicol: checked
-74b6c8bf2f037202 glicol/starters/template-techno.glicol, cut off mid-way: read
+95a7b1e645ce29aa glicol/starters/template-techno.glicol, cut off mid-way: read
 fe44a8cccd89edae glicol/starters/template-techno.glicol, cut off mid-way: checked
 40f32d5a909c9d33 examples/first.glicol: read
 fe44a8cccd89edae examples/first.glicol: checked
@@ -426,25 +430,26 @@ fe44a8cccd89edae examples/glass_circuit.glicol: checked
 fe44a8cccd89edae examples/glass_circuit.glicol, cut off mid-way: checked
 
 # TestGlicolAsAModuleHasGlicolsAbilities
-507ee5544881a971 its sounds
+aa35022e2231936c its sounds
 40c6e48f158fad9c examples of "808bd"
 18fda3664e91615f examples of "bd"
 7dac1ab526078437 examples of "piano"
 8d87e49f5d57f254 examples of "no such thing"
 87de86d6f79c7c84 examples of ""
 f3f8dba749a583a5 its first set
-b8335d4103b04cad its presets
+30fd159bfa612127 its presets
 fea2178c236e0927 the effects it names
-7f02a93b87fbbfe3 its part of the help page
+5df8ded6d00918de its part of the help page
 83fd4736d288a675 the example of a part
 396ee143a872dd0d the example of a sample
 728dcac824d46c98 the example of a sample-word
 90414b65f6cc1e4a the example of a slices
-f3bdef8ede5335aa the example of a guide-set
+2f40462db11ba633 the example of a guide-set
 ae1abbffdea9e0cf the example of a guide-traps
 055539df4a0b804c the example of a no such kind
-0f15803e1ee99e90 its starter sets
+575591cd9426f234 its starter sets
 d7b6457d4f131d57 its drum names
+958686dc64576494 its drums for a plan
 1802f7af479ff696 its site
 1009b0ce1be42b92 a set that varies: for the site
 ba6d403b77660f51 a set that varies: varied
@@ -522,8 +527,8 @@ e962590203b05f4d internal/live/testdata/compat/ok/glicol_0135.glicol: for the si
 3e7b6c499df7e01b internal/live/testdata/compat/ok/glicol_0135.glicol: varied
 f426bb8458d5daa1 internal/live/testdata/compat/ok/glicol_api_sp.glicol: for the site
 5277ac2d375bbe6d internal/live/testdata/compat/ok/glicol_api_sp.glicol: varied
-6931bc76d3f0de93 internal/live/testdata/compat/ok/glicol_org_samples.glicol: for the site
-3db3b4347ff3bb51 internal/live/testdata/compat/ok/glicol_org_samples.glicol: varied
+02d346caef13efa6 internal/live/testdata/compat/ok/glicol_org_samples.glicol: for the site
+f3b6878538317021 internal/live/testdata/compat/ok/glicol_org_samples.glicol: varied
 4d4ef8d3b89474e1 internal/live/testdata/compat/ok/glicol_welcome.glicol: for the site
 19d2982721a47e78 internal/live/testdata/compat/ok/glicol_welcome.glicol: varied
 e4185c39ce2c64bf internal/live/testdata/compat/ok/glicolorg_demo_ambient_house.glicol: for the site
@@ -590,18 +595,20 @@ b8fd6dd9c13bd59c internal/live/testdata/sound/comments_prose.glicol: varied
 bc4aee73cf50ef7f internal/live/testdata/sound/comments_song.glicol: varied
 0217edb98fcb48c7 internal/live/testdata/sound/groove.glicol: for the site
 53ac43ce735e2d60 internal/live/testdata/sound/groove.glicol: varied
+36b1138a7396161e internal/live/testdata/sound/samples.glicol: for the site
+4ab6dcc0b013d501 internal/live/testdata/sound/samples.glicol: varied
 573328a7ad778f82 internal/live/testdata/sound/sections.glicol: for the site
 9bf479f36170b854 internal/live/testdata/sound/sections.glicol: varied
 f7117a4475eab883 glicol/starters/template-ambient.glicol: for the site
 6f0ebc07a0934b42 glicol/starters/template-ambient.glicol: varied
-774421c595a53a69 glicol/starters/template-dnb.glicol: for the site
-b86e49e64742262d glicol/starters/template-dnb.glicol: varied
-61adef20a99aad39 glicol/starters/template-house.glicol: for the site
-cedbf5aa46a5d7a1 glicol/starters/template-house.glicol: varied
-b28486eda0c3cea4 glicol/starters/template-lofi.glicol: for the site
-f38d1069f70dbabe glicol/starters/template-lofi.glicol: varied
-116fda8aec950495 glicol/starters/template-techno.glicol: for the site
-ac57bea4e6284b04 glicol/starters/template-techno.glicol: varied
+48241d0ba38bd537 glicol/starters/template-dnb.glicol: for the site
+6e8b5c14397cb193 glicol/starters/template-dnb.glicol: varied
+b6cd50680eb87060 glicol/starters/template-house.glicol: for the site
+7ba5b9b416dc8b0e glicol/starters/template-house.glicol: varied
+05b8d604b79a69e2 glicol/starters/template-lofi.glicol: for the site
+5cda593ca9087bd5 glicol/starters/template-lofi.glicol: varied
+c1cf097002b39b56 glicol/starters/template-techno.glicol: for the site
+b170c85662e0a40e glicol/starters/template-techno.glicol: varied
 3aeefe678115bde0 examples/first.glicol: for the site
 71a2f671205d69a7 examples/first.glicol: varied
 3f645a1a8e16503a examples/glass_circuit.glicol: for the site
@@ -1013,83 +1020,83 @@ f905e3758637306c glicol/starters/template-ambient.glicol, nobody: at [24 1]: a s
 ee3569e30c7b4aff glicol/starters/template-ambient.glicol: transposed by 2
 2938131f561f7f54 glicol/starters/template-ambient.glicol: transposed by -12
 456e2e3fa05ee1e2 glicol/starters/template-ambient.glicol: whether its parts can be told apart
-ad0aaa6f582ba0e6 glicol/starters/template-dnb.glicol, kick: its steps
+443edc1734247069 glicol/starters/template-dnb.glicol, kick: its steps
 53e252aa5953bb8f glicol/starters/template-dnb.glicol, kick: its steps doubled, halved and counted
 033af79440ca4fae glicol/starters/template-dnb.glicol, kick: its notes counted, a free name, what it uses
-b3f186ecf0b11ae0 glicol/starters/template-dnb.glicol, kick: lifted, and fitted in
-6c3526007a6334b4 glicol/starters/template-dnb.glicol, kick: alone
+09f7886d02346847 glicol/starters/template-dnb.glicol, kick: lifted, and fitted in
+4377013af4bf0b79 glicol/starters/template-dnb.glicol, kick: alone
 54b1f3a88e1d6eee glicol/starters/template-dnb.glicol, kick: its takes
-92443b4df31ea86b glicol/starters/template-dnb.glicol, kick: a take added
-bf9d696b1257070d glicol/starters/template-dnb.glicol, kick: the first take again
+053753b2f29c361f glicol/starters/template-dnb.glicol, kick: a take added
+9a4450f38a60fee9 glicol/starters/template-dnb.glicol, kick: the first take again
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, kick: at [6 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, kick: at [6 0]: notes typed
-5399ea472d3bbddb glicol/starters/template-dnb.glicol, kick: at [6 0]: a slide
+2d6934a7341572b7 glicol/starters/template-dnb.glicol, kick: at [6 0]: a slide
 b30297bcf4cfa6ac glicol/starters/template-dnb.glicol, kick: at [6 11]: the note
-7abbd9cf2cc3ca3f glicol/starters/template-dnb.glicol, kick: at [6 11]: notes typed
-8ae66c60a24c24e7 glicol/starters/template-dnb.glicol, kick: at [6 11]: a slide
+679a0f9c0cf37899 glicol/starters/template-dnb.glicol, kick: at [6 11]: notes typed
+01710657d1c71505 glicol/starters/template-dnb.glicol, kick: at [6 11]: a slide
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, kick: at [6 30]: the note
-c9b922a0e7f60415 glicol/starters/template-dnb.glicol, kick: at [6 30]: notes typed
-091b58fc35f5d58f glicol/starters/template-dnb.glicol, kick: at [6 30]: a slide
+8297921d0e323c80 glicol/starters/template-dnb.glicol, kick: at [6 30]: notes typed
+3b6994f3b8acdc3e glicol/starters/template-dnb.glicol, kick: at [6 30]: a slide
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, kick: at [26 1]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, kick: at [26 1]: notes typed
 f905e3758637306c glicol/starters/template-dnb.glicol, kick: at [26 1]: a slide
-3e67a49fa3e834f3 glicol/starters/template-dnb.glicol, snare: its steps
+690aa8a4caa66d8c glicol/starters/template-dnb.glicol, snare: its steps
 5ba716f74b18c525 glicol/starters/template-dnb.glicol, snare: its steps doubled, halved and counted
 41266e0866cb567e glicol/starters/template-dnb.glicol, snare: its notes counted, a free name, what it uses
-f1e3902c0b6045e7 glicol/starters/template-dnb.glicol, snare: lifted, and fitted in
-3d1814d10fdf9e42 glicol/starters/template-dnb.glicol, snare: alone
+17a353ab9d1a2583 glicol/starters/template-dnb.glicol, snare: lifted, and fitted in
+c7c7468c9811ee2b glicol/starters/template-dnb.glicol, snare: alone
 54b1f3a88e1d6eee glicol/starters/template-dnb.glicol, snare: its takes
-f61b65a1b00729d9 glicol/starters/template-dnb.glicol, snare: a take added
-703defd62d6dd120 glicol/starters/template-dnb.glicol, snare: the first take again
+acde4346970eca8e glicol/starters/template-dnb.glicol, snare: a take added
+cdb0dc0729b6d5bc glicol/starters/template-dnb.glicol, snare: the first take again
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, snare: at [7 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, snare: at [7 0]: notes typed
-792505c178cd3548 glicol/starters/template-dnb.glicol, snare: at [7 0]: a slide
+b2dc667cf7988a61 glicol/starters/template-dnb.glicol, snare: at [7 0]: a slide
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, snare: at [7 12]: the note
-5ec8f9510ca50fe8 glicol/starters/template-dnb.glicol, snare: at [7 12]: notes typed
-d00f4cc92785462d glicol/starters/template-dnb.glicol, snare: at [7 12]: a slide
+11176aa499d25942 glicol/starters/template-dnb.glicol, snare: at [7 12]: notes typed
+4c5094f0f3b81225 glicol/starters/template-dnb.glicol, snare: at [7 12]: a slide
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, snare: at [7 30]: the note
-0f24b252a57728d4 glicol/starters/template-dnb.glicol, snare: at [7 30]: notes typed
-73d002e6e91be98d glicol/starters/template-dnb.glicol, snare: at [7 30]: a slide
+66258b468b110f5c glicol/starters/template-dnb.glicol, snare: at [7 30]: notes typed
+f91a5914bfc67a03 glicol/starters/template-dnb.glicol, snare: at [7 30]: a slide
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, snare: at [26 1]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, snare: at [26 1]: notes typed
 f905e3758637306c glicol/starters/template-dnb.glicol, snare: at [26 1]: a slide
-4549765224012f21 glicol/starters/template-dnb.glicol, ghost: its steps
+556b912495d6e461 glicol/starters/template-dnb.glicol, ghost: its steps
 a828919f8be35081 glicol/starters/template-dnb.glicol, ghost: its steps doubled, halved and counted
 72e3e75d6a658706 glicol/starters/template-dnb.glicol, ghost: its notes counted, a free name, what it uses
-757b7ccbd04173c4 glicol/starters/template-dnb.glicol, ghost: lifted, and fitted in
-5e772515e99cef63 glicol/starters/template-dnb.glicol, ghost: alone
+27dcaa25b1722586 glicol/starters/template-dnb.glicol, ghost: lifted, and fitted in
+a4338fe527fa7c73 glicol/starters/template-dnb.glicol, ghost: alone
 54b1f3a88e1d6eee glicol/starters/template-dnb.glicol, ghost: its takes
-ef35c1d48af4b30d glicol/starters/template-dnb.glicol, ghost: a take added
-bdd65a130a184c83 glicol/starters/template-dnb.glicol, ghost: the first take again
+4cba12e6fe93dfce glicol/starters/template-dnb.glicol, ghost: a take added
+9ba30196c0e3cdaf glicol/starters/template-dnb.glicol, ghost: the first take again
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, ghost: at [8 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, ghost: at [8 0]: notes typed
-8081ca96d819deab glicol/starters/template-dnb.glicol, ghost: at [8 0]: a slide
+04fc72ec321bb9ef glicol/starters/template-dnb.glicol, ghost: at [8 0]: a slide
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, ghost: at [8 12]: the note
-daf68929a37d300e glicol/starters/template-dnb.glicol, ghost: at [8 12]: notes typed
-8081ca96d819deab glicol/starters/template-dnb.glicol, ghost: at [8 12]: a slide
+dde9263a339983fc glicol/starters/template-dnb.glicol, ghost: at [8 12]: notes typed
+04fc72ec321bb9ef glicol/starters/template-dnb.glicol, ghost: at [8 12]: a slide
 17c1619cb9f69fb1 glicol/starters/template-dnb.glicol, ghost: at [8 30]: the note
-db6f497abd8edd41 glicol/starters/template-dnb.glicol, ghost: at [8 30]: notes typed
-f69faf8c15eebaf6 glicol/starters/template-dnb.glicol, ghost: at [8 30]: a slide
+a4ef1d3bafaa1e25 glicol/starters/template-dnb.glicol, ghost: at [8 30]: notes typed
+96b2913cf8ab2eef glicol/starters/template-dnb.glicol, ghost: at [8 30]: a slide
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, ghost: at [26 1]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, ghost: at [26 1]: notes typed
 f905e3758637306c glicol/starters/template-dnb.glicol, ghost: at [26 1]: a slide
-2256ece8b3d6b46e glicol/starters/template-dnb.glicol, hat: its steps
+f3092ba405de0469 glicol/starters/template-dnb.glicol, hat: its steps
 f35a4ea0bd2a304b glicol/starters/template-dnb.glicol, hat: its steps doubled, halved and counted
 841fb652f0a648ee glicol/starters/template-dnb.glicol, hat: its notes counted, a free name, what it uses
-170eca61876924ea glicol/starters/template-dnb.glicol, hat: lifted, and fitted in
-41a3f90b4dcf8ecd glicol/starters/template-dnb.glicol, hat: alone
+2732fd9ff6a8a9e7 glicol/starters/template-dnb.glicol, hat: lifted, and fitted in
+b4b04bcb1c57db79 glicol/starters/template-dnb.glicol, hat: alone
 54b1f3a88e1d6eee glicol/starters/template-dnb.glicol, hat: its takes
-bcc2e3f819ecb6a2 glicol/starters/template-dnb.glicol, hat: a take added
-9d2cb285c643993c glicol/starters/template-dnb.glicol, hat: the first take again
+1fe9476b3135fd2a glicol/starters/template-dnb.glicol, hat: a take added
+494daff5cfbefb7b glicol/starters/template-dnb.glicol, hat: the first take again
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, hat: at [9 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, hat: at [9 0]: notes typed
-06e3ea9de1b172bb glicol/starters/template-dnb.glicol, hat: at [9 0]: a slide
+7d12ec9783d5f489 glicol/starters/template-dnb.glicol, hat: at [9 0]: a slide
 1e14e0a87609b79f glicol/starters/template-dnb.glicol, hat: at [9 10]: the note
-59c0ffa81c3625f3 glicol/starters/template-dnb.glicol, hat: at [9 10]: notes typed
-299bcd3d068557f7 glicol/starters/template-dnb.glicol, hat: at [9 10]: a slide
+252e279413c93813 glicol/starters/template-dnb.glicol, hat: at [9 10]: notes typed
+189b8a42e6393981 glicol/starters/template-dnb.glicol, hat: at [9 10]: a slide
 7607f8891f950a97 glicol/starters/template-dnb.glicol, hat: at [9 30]: the note
-5b633a6d8a8cd08f glicol/starters/template-dnb.glicol, hat: at [9 30]: notes typed
-6c891f9916580574 glicol/starters/template-dnb.glicol, hat: at [9 30]: a slide
+169f8fa813b56f69 glicol/starters/template-dnb.glicol, hat: at [9 30]: notes typed
+0093f30fce8e3e46 glicol/starters/template-dnb.glicol, hat: at [9 30]: a slide
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, hat: at [26 1]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, hat: at [26 1]: notes typed
 f905e3758637306c glicol/starters/template-dnb.glicol, hat: at [26 1]: a slide
@@ -1205,23 +1212,23 @@ d388952c96148f5d glicol/starters/template-dnb.glicol, ~growl: at [20 30]: a slid
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, ~growl: at [26 1]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, ~growl: at [26 1]: notes typed
 f905e3758637306c glicol/starters/template-dnb.glicol, ~growl: at [26 1]: a slide
-a9916979f0a3608d glicol/starters/template-dnb.glicol, stab: its steps
-541999b1a15c8a90 glicol/starters/template-dnb.glicol, stab: its steps doubled, halved and counted
+b6a91fa192c15619 glicol/starters/template-dnb.glicol, stab: its steps
+755fadcf0ee88b80 glicol/starters/template-dnb.glicol, stab: its steps doubled, halved and counted
 d8c8862471ee2cdc glicol/starters/template-dnb.glicol, stab: its notes counted, a free name, what it uses
-c79b278e864557c5 glicol/starters/template-dnb.glicol, stab: lifted, and fitted in
-73fac6102be03849 glicol/starters/template-dnb.glicol, stab: alone
+d30a5c762d22a650 glicol/starters/template-dnb.glicol, stab: lifted, and fitted in
+958723e3216d8466 glicol/starters/template-dnb.glicol, stab: alone
 54b1f3a88e1d6eee glicol/starters/template-dnb.glicol, stab: its takes
-6dae1f8487c1092e glicol/starters/template-dnb.glicol, stab: a take added
-4c1c6f110a735e63 glicol/starters/template-dnb.glicol, stab: the first take again
+e68978585dea536c glicol/starters/template-dnb.glicol, stab: a take added
+b05a0515b8c95bf1 glicol/starters/template-dnb.glicol, stab: the first take again
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, stab: at [23 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, stab: at [23 0]: notes typed
-3e7155b4059afa31 glicol/starters/template-dnb.glicol, stab: at [23 0]: a slide
+e11bd909a4381a87 glicol/starters/template-dnb.glicol, stab: at [23 0]: a slide
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, stab: at [23 11]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, stab: at [23 11]: notes typed
-3e7155b4059afa31 glicol/starters/template-dnb.glicol, stab: at [23 11]: a slide
+e11bd909a4381a87 glicol/starters/template-dnb.glicol, stab: at [23 11]: a slide
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, stab: at [23 30]: the note
-18c37752648ed2e1 glicol/starters/template-dnb.glicol, stab: at [23 30]: notes typed
-3e7155b4059afa31 glicol/starters/template-dnb.glicol, stab: at [23 30]: a slide
+1d8c11ddf82b2071 glicol/starters/template-dnb.glicol, stab: at [23 30]: notes typed
+e11bd909a4381a87 glicol/starters/template-dnb.glicol, stab: at [23 30]: a slide
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, stab: at [26 1]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, stab: at [26 1]: notes typed
 f905e3758637306c glicol/starters/template-dnb.glicol, stab: at [26 1]: a slide
@@ -1243,184 +1250,184 @@ f905e3758637306c glicol/starters/template-dnb.glicol, nobody: at [0 30]: a slide
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, nobody: at [26 1]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, nobody: at [26 1]: notes typed
 f905e3758637306c glicol/starters/template-dnb.glicol, nobody: at [26 1]: a slide
-3ae8eefcd64c5f96 glicol/starters/template-dnb.glicol: transposed by 2
-a9f4e9d1a03cbddd glicol/starters/template-dnb.glicol: transposed by -12
+2bdb0d357479848a glicol/starters/template-dnb.glicol: transposed by 2
+ac25128ceae1dff1 glicol/starters/template-dnb.glicol: transposed by -12
 456e2e3fa05ee1e2 glicol/starters/template-dnb.glicol: whether its parts can be told apart
-d729ba2beaa7b987 glicol/starters/template-house.glicol, kick: its steps
+c79bf1b2f2c82e5f glicol/starters/template-house.glicol, kick: its steps
 5cabe53b19175a0b glicol/starters/template-house.glicol, kick: its steps doubled, halved and counted
 4104bc77c7e029d7 glicol/starters/template-house.glicol, kick: its notes counted, a free name, what it uses
-11f0db5011312b30 glicol/starters/template-house.glicol, kick: lifted, and fitted in
-a3c6cbc740b2b55e glicol/starters/template-house.glicol, kick: alone
+b667c563dc946651 glicol/starters/template-house.glicol, kick: lifted, and fitted in
+35d769bea6fc3c82 glicol/starters/template-house.glicol, kick: alone
 54b1f3a88e1d6eee glicol/starters/template-house.glicol, kick: its takes
-feb913b8cd636bab glicol/starters/template-house.glicol, kick: a take added
-8c003a0d489f8b85 glicol/starters/template-house.glicol, kick: the first take again
-4adce5be6a8cc396 glicol/starters/template-house.glicol, kick: at [6 0]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, kick: at [6 0]: notes typed
-d726d269f48dc478 glicol/starters/template-house.glicol, kick: at [6 0]: a slide
-b30297bcf4cfa6ac glicol/starters/template-house.glicol, kick: at [6 11]: the note
-cf85df0af54fb116 glicol/starters/template-house.glicol, kick: at [6 11]: notes typed
-7a9661887134b1e5 glicol/starters/template-house.glicol, kick: at [6 11]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, kick: at [6 30]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, kick: at [6 30]: notes typed
-d726d269f48dc478 glicol/starters/template-house.glicol, kick: at [6 30]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, kick: at [22 1]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, kick: at [22 1]: notes typed
-f905e3758637306c glicol/starters/template-house.glicol, kick: at [22 1]: a slide
-a7a24e9cba41e9d3 glicol/starters/template-house.glicol, clap: its steps
-4c09ab4a90c3e2a0 glicol/starters/template-house.glicol, clap: its steps doubled, halved and counted
-25fd339c6b127617 glicol/starters/template-house.glicol, clap: its notes counted, a free name, what it uses
-0f0c3a23bdecd5bd glicol/starters/template-house.glicol, clap: lifted, and fitted in
-f36c349e75c063ab glicol/starters/template-house.glicol, clap: alone
-54b1f3a88e1d6eee glicol/starters/template-house.glicol, clap: its takes
-f8def0808d068348 glicol/starters/template-house.glicol, clap: a take added
-97535345f2d3aa76 glicol/starters/template-house.glicol, clap: the first take again
-4adce5be6a8cc396 glicol/starters/template-house.glicol, clap: at [7 0]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, clap: at [7 0]: notes typed
-147167a575ab720b glicol/starters/template-house.glicol, clap: at [7 0]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, clap: at [7 11]: the note
-381ed1fc97696bb3 glicol/starters/template-house.glicol, clap: at [7 11]: notes typed
-1dc0caf77a1f4434 glicol/starters/template-house.glicol, clap: at [7 11]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, clap: at [7 30]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, clap: at [7 30]: notes typed
-147167a575ab720b glicol/starters/template-house.glicol, clap: at [7 30]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, clap: at [22 1]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, clap: at [22 1]: notes typed
-f905e3758637306c glicol/starters/template-house.glicol, clap: at [22 1]: a slide
-8aba06b83a4913ce glicol/starters/template-house.glicol, hat: its steps
+c79a33e8fd24fd94 glicol/starters/template-house.glicol, kick: a take added
+435425e6e8648798 glicol/starters/template-house.glicol, kick: the first take again
+4adce5be6a8cc396 glicol/starters/template-house.glicol, kick: at [7 0]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, kick: at [7 0]: notes typed
+371a373d5f49d065 glicol/starters/template-house.glicol, kick: at [7 0]: a slide
+b30297bcf4cfa6ac glicol/starters/template-house.glicol, kick: at [7 11]: the note
+91ce922f7ee4bfff glicol/starters/template-house.glicol, kick: at [7 11]: notes typed
+776d3fd37254e4e1 glicol/starters/template-house.glicol, kick: at [7 11]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, kick: at [7 30]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, kick: at [7 30]: notes typed
+371a373d5f49d065 glicol/starters/template-house.glicol, kick: at [7 30]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, kick: at [23 1]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, kick: at [23 1]: notes typed
+f905e3758637306c glicol/starters/template-house.glicol, kick: at [23 1]: a slide
+c7cb6e6e55e2d987 glicol/starters/template-house.glicol, snare: its steps
+4c09ab4a90c3e2a0 glicol/starters/template-house.glicol, snare: its steps doubled, halved and counted
+41266e0866cb567e glicol/starters/template-house.glicol, snare: its notes counted, a free name, what it uses
+df0280fb3cf70467 glicol/starters/template-house.glicol, snare: lifted, and fitted in
+299df8a90060835b glicol/starters/template-house.glicol, snare: alone
+54b1f3a88e1d6eee glicol/starters/template-house.glicol, snare: its takes
+18e902922824eae1 glicol/starters/template-house.glicol, snare: a take added
+c64a93c170c15c84 glicol/starters/template-house.glicol, snare: the first take again
+4adce5be6a8cc396 glicol/starters/template-house.glicol, snare: at [8 0]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, snare: at [8 0]: notes typed
+2b95f269909309f1 glicol/starters/template-house.glicol, snare: at [8 0]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, snare: at [8 12]: the note
+153c91235fac9c7b glicol/starters/template-house.glicol, snare: at [8 12]: notes typed
+cde3f56f654ada45 glicol/starters/template-house.glicol, snare: at [8 12]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, snare: at [8 30]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, snare: at [8 30]: notes typed
+2b95f269909309f1 glicol/starters/template-house.glicol, snare: at [8 30]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, snare: at [23 1]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, snare: at [23 1]: notes typed
+f905e3758637306c glicol/starters/template-house.glicol, snare: at [23 1]: a slide
+2a87bd4c48c2d36f glicol/starters/template-house.glicol, hat: its steps
 dc17ccba9402612a glicol/starters/template-house.glicol, hat: its steps doubled, halved and counted
 b83e515b05f0ffc6 glicol/starters/template-house.glicol, hat: its notes counted, a free name, what it uses
-9ec75a2a8fe675c8 glicol/starters/template-house.glicol, hat: lifted, and fitted in
-3a99e195c37e16d5 glicol/starters/template-house.glicol, hat: alone
+d1cce91a81142176 glicol/starters/template-house.glicol, hat: lifted, and fitted in
+ecae175865d4ec82 glicol/starters/template-house.glicol, hat: alone
 54b1f3a88e1d6eee glicol/starters/template-house.glicol, hat: its takes
-35d20b51ece7731d glicol/starters/template-house.glicol, hat: a take added
-7c7fc77d6aaa3c56 glicol/starters/template-house.glicol, hat: the first take again
-4adce5be6a8cc396 glicol/starters/template-house.glicol, hat: at [8 0]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, hat: at [8 0]: notes typed
-44aa266db4e43fee glicol/starters/template-house.glicol, hat: at [8 0]: a slide
-1e14e0a87609b79f glicol/starters/template-house.glicol, hat: at [8 10]: the note
-7a626c88985251cf glicol/starters/template-house.glicol, hat: at [8 10]: notes typed
-5c8a3b64f40e0531 glicol/starters/template-house.glicol, hat: at [8 10]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, hat: at [8 30]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, hat: at [8 30]: notes typed
-44aa266db4e43fee glicol/starters/template-house.glicol, hat: at [8 30]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, hat: at [22 1]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, hat: at [22 1]: notes typed
-f905e3758637306c glicol/starters/template-house.glicol, hat: at [22 1]: a slide
-a5202059bb9e2502 glicol/starters/template-house.glicol, open: its steps
+670330b10b09a45c glicol/starters/template-house.glicol, hat: a take added
+e92f546fc6a9f07c glicol/starters/template-house.glicol, hat: the first take again
+4adce5be6a8cc396 glicol/starters/template-house.glicol, hat: at [9 0]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, hat: at [9 0]: notes typed
+b3f2963283e35645 glicol/starters/template-house.glicol, hat: at [9 0]: a slide
+1e14e0a87609b79f glicol/starters/template-house.glicol, hat: at [9 10]: the note
+14ad8907323df214 glicol/starters/template-house.glicol, hat: at [9 10]: notes typed
+d57cae1ab8a92866 glicol/starters/template-house.glicol, hat: at [9 10]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, hat: at [9 30]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, hat: at [9 30]: notes typed
+b3f2963283e35645 glicol/starters/template-house.glicol, hat: at [9 30]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, hat: at [23 1]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, hat: at [23 1]: notes typed
+f905e3758637306c glicol/starters/template-house.glicol, hat: at [23 1]: a slide
+4cf945ab811fd04d glicol/starters/template-house.glicol, open: its steps
 a8500352bb16bd5b glicol/starters/template-house.glicol, open: its steps doubled, halved and counted
 b05205af5762e065 glicol/starters/template-house.glicol, open: its notes counted, a free name, what it uses
-ee075fecb7d4ed52 glicol/starters/template-house.glicol, open: lifted, and fitted in
-2545ffaf2e14d3c6 glicol/starters/template-house.glicol, open: alone
+71a0ca0b15934fb0 glicol/starters/template-house.glicol, open: lifted, and fitted in
+ce51d7980011077f glicol/starters/template-house.glicol, open: alone
 54b1f3a88e1d6eee glicol/starters/template-house.glicol, open: its takes
-7e449f1384f509bf glicol/starters/template-house.glicol, open: a take added
-15fa7659ff187eed glicol/starters/template-house.glicol, open: the first take again
-4adce5be6a8cc396 glicol/starters/template-house.glicol, open: at [9 0]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, open: at [9 0]: notes typed
-c589ba864cdc9843 glicol/starters/template-house.glicol, open: at [9 0]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, open: at [9 11]: the note
-35ee6ea35bbe2ba2 glicol/starters/template-house.glicol, open: at [9 11]: notes typed
-299354496ffb87fa glicol/starters/template-house.glicol, open: at [9 11]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, open: at [9 30]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, open: at [9 30]: notes typed
-c589ba864cdc9843 glicol/starters/template-house.glicol, open: at [9 30]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, open: at [22 1]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, open: at [22 1]: notes typed
-f905e3758637306c glicol/starters/template-house.glicol, open: at [22 1]: a slide
-f1d6b80e1611d3b6 glicol/starters/template-house.glicol, bass: its steps
+2b26aea41a77c320 glicol/starters/template-house.glicol, open: a take added
+e99b0b6a86b77d6e glicol/starters/template-house.glicol, open: the first take again
+4adce5be6a8cc396 glicol/starters/template-house.glicol, open: at [10 0]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, open: at [10 0]: notes typed
+1c346b5e2f7cbfc1 glicol/starters/template-house.glicol, open: at [10 0]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, open: at [10 11]: the note
+15773a4433f635fe glicol/starters/template-house.glicol, open: at [10 11]: notes typed
+40cbe5cc9dfa29d7 glicol/starters/template-house.glicol, open: at [10 11]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, open: at [10 30]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, open: at [10 30]: notes typed
+1c346b5e2f7cbfc1 glicol/starters/template-house.glicol, open: at [10 30]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, open: at [23 1]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, open: at [23 1]: notes typed
+f905e3758637306c glicol/starters/template-house.glicol, open: at [23 1]: a slide
+b4216e96d829d973 glicol/starters/template-house.glicol, bass: its steps
 14591283386224d9 glicol/starters/template-house.glicol, bass: its steps doubled, halved and counted
 63a67e4d3d6dd99c glicol/starters/template-house.glicol, bass: its notes counted, a free name, what it uses
 1f11024ca49e1f9c glicol/starters/template-house.glicol, bass: lifted, and fitted in
-33386442bcbf61a7 glicol/starters/template-house.glicol, bass: alone
+6b502adb6b41740a glicol/starters/template-house.glicol, bass: alone
 54b1f3a88e1d6eee glicol/starters/template-house.glicol, bass: its takes
-943a98f2cf6c5fcc glicol/starters/template-house.glicol, bass: a take added
-1d447a4e6c358b21 glicol/starters/template-house.glicol, bass: the first take again
-4adce5be6a8cc396 glicol/starters/template-house.glicol, bass: at [12 0]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, bass: at [12 0]: notes typed
-e967dc5a820a65e3 glicol/starters/template-house.glicol, bass: at [12 0]: a slide
-f2b2548e4d4e6316 glicol/starters/template-house.glicol, bass: at [12 11]: the note
-dd42581a3ee75951 glicol/starters/template-house.glicol, bass: at [12 11]: notes typed
-c3e32bedb702ba67 glicol/starters/template-house.glicol, bass: at [12 11]: a slide
-db3ad25a814461f5 glicol/starters/template-house.glicol, bass: at [12 30]: the note
-16f79ac8be4f3983 glicol/starters/template-house.glicol, bass: at [12 30]: notes typed
-f0136d9896b303c4 glicol/starters/template-house.glicol, bass: at [12 30]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, bass: at [22 1]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, bass: at [22 1]: notes typed
-f905e3758637306c glicol/starters/template-house.glicol, bass: at [22 1]: a slide
-9d2cedf1824c0739 glicol/starters/template-house.glicol, ~c1: its steps
+5d72bdd7b6d2ed69 glicol/starters/template-house.glicol, bass: a take added
+a6276c147798cd90 glicol/starters/template-house.glicol, bass: the first take again
+4adce5be6a8cc396 glicol/starters/template-house.glicol, bass: at [13 0]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, bass: at [13 0]: notes typed
+ede117490502c051 glicol/starters/template-house.glicol, bass: at [13 0]: a slide
+f2b2548e4d4e6316 glicol/starters/template-house.glicol, bass: at [13 11]: the note
+d8f99009f01ba770 glicol/starters/template-house.glicol, bass: at [13 11]: notes typed
+8e856053b81c0573 glicol/starters/template-house.glicol, bass: at [13 11]: a slide
+db3ad25a814461f5 glicol/starters/template-house.glicol, bass: at [13 30]: the note
+128c25ed2075ebc3 glicol/starters/template-house.glicol, bass: at [13 30]: notes typed
+c1f1fc010202e57e glicol/starters/template-house.glicol, bass: at [13 30]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, bass: at [23 1]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, bass: at [23 1]: notes typed
+f905e3758637306c glicol/starters/template-house.glicol, bass: at [23 1]: a slide
+426806e7aa771451 glicol/starters/template-house.glicol, ~c1: its steps
 e4ee4f11f42192fb glicol/starters/template-house.glicol, ~c1: its steps doubled, halved and counted
 a8e8e67a10c8b0b5 glicol/starters/template-house.glicol, ~c1: its notes counted, a free name, what it uses
 7a1a7ebae7b79451 glicol/starters/template-house.glicol, ~c1: lifted, and fitted in
-2b8491e69bc72379 glicol/starters/template-house.glicol, ~c1: alone
+018bedbcfafb4926 glicol/starters/template-house.glicol, ~c1: alone
 54b1f3a88e1d6eee glicol/starters/template-house.glicol, ~c1: its takes
 e40404ee7fc31fb2 glicol/starters/template-house.glicol, ~c1: a take added
-4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c1: at [16 0]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c1: at [16 0]: notes typed
-998f1c050f583c40 glicol/starters/template-house.glicol, ~c1: at [16 0]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c1: at [16 10]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c1: at [16 10]: notes typed
-998f1c050f583c40 glicol/starters/template-house.glicol, ~c1: at [16 10]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c1: at [16 30]: the note
-d090d36bc92258eb glicol/starters/template-house.glicol, ~c1: at [16 30]: notes typed
-998f1c050f583c40 glicol/starters/template-house.glicol, ~c1: at [16 30]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c1: at [22 1]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c1: at [22 1]: notes typed
-f905e3758637306c glicol/starters/template-house.glicol, ~c1: at [22 1]: a slide
-b48ce3542ed77cee glicol/starters/template-house.glicol, ~c2: its steps
+4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c1: at [17 0]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c1: at [17 0]: notes typed
+7ebe968d6eb3300e glicol/starters/template-house.glicol, ~c1: at [17 0]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c1: at [17 10]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c1: at [17 10]: notes typed
+7ebe968d6eb3300e glicol/starters/template-house.glicol, ~c1: at [17 10]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c1: at [17 30]: the note
+34b290a761181f30 glicol/starters/template-house.glicol, ~c1: at [17 30]: notes typed
+7ebe968d6eb3300e glicol/starters/template-house.glicol, ~c1: at [17 30]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c1: at [23 1]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c1: at [23 1]: notes typed
+f905e3758637306c glicol/starters/template-house.glicol, ~c1: at [23 1]: a slide
+9f180b844b2728b6 glicol/starters/template-house.glicol, ~c2: its steps
 6b222ace74320071 glicol/starters/template-house.glicol, ~c2: its steps doubled, halved and counted
 ed912b7fad81528c glicol/starters/template-house.glicol, ~c2: its notes counted, a free name, what it uses
 a44fc00e79d5e607 glicol/starters/template-house.glicol, ~c2: lifted, and fitted in
-de137b21cf4de943 glicol/starters/template-house.glicol, ~c2: alone
+fdd1915d6ef1ccd8 glicol/starters/template-house.glicol, ~c2: alone
 54b1f3a88e1d6eee glicol/starters/template-house.glicol, ~c2: its takes
 cf74afe0fd580c58 glicol/starters/template-house.glicol, ~c2: a take added
-4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c2: at [17 0]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c2: at [17 0]: notes typed
-46bb2ac8836f5a71 glicol/starters/template-house.glicol, ~c2: at [17 0]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c2: at [17 10]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c2: at [17 10]: notes typed
-46bb2ac8836f5a71 glicol/starters/template-house.glicol, ~c2: at [17 10]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c2: at [17 30]: the note
-5c7ac23b5d45d581 glicol/starters/template-house.glicol, ~c2: at [17 30]: notes typed
-46bb2ac8836f5a71 glicol/starters/template-house.glicol, ~c2: at [17 30]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c2: at [22 1]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c2: at [22 1]: notes typed
-f905e3758637306c glicol/starters/template-house.glicol, ~c2: at [22 1]: a slide
-64931753b61f8628 glicol/starters/template-house.glicol, ~c3: its steps
+4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c2: at [18 0]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c2: at [18 0]: notes typed
+da8bc1523e3cf115 glicol/starters/template-house.glicol, ~c2: at [18 0]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c2: at [18 10]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c2: at [18 10]: notes typed
+da8bc1523e3cf115 glicol/starters/template-house.glicol, ~c2: at [18 10]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c2: at [18 30]: the note
+edf84ce03090e666 glicol/starters/template-house.glicol, ~c2: at [18 30]: notes typed
+da8bc1523e3cf115 glicol/starters/template-house.glicol, ~c2: at [18 30]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c2: at [23 1]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c2: at [23 1]: notes typed
+f905e3758637306c glicol/starters/template-house.glicol, ~c2: at [23 1]: a slide
+d17c7fb218f6e9dd glicol/starters/template-house.glicol, ~c3: its steps
 a8da32ae4b17ec01 glicol/starters/template-house.glicol, ~c3: its steps doubled, halved and counted
 7d4f4b178a37409c glicol/starters/template-house.glicol, ~c3: its notes counted, a free name, what it uses
 3a083406aaab65d7 glicol/starters/template-house.glicol, ~c3: lifted, and fitted in
-42f86b171248c499 glicol/starters/template-house.glicol, ~c3: alone
+34eb9d2d0d735d05 glicol/starters/template-house.glicol, ~c3: alone
 54b1f3a88e1d6eee glicol/starters/template-house.glicol, ~c3: its takes
 8a480ec18364dde5 glicol/starters/template-house.glicol, ~c3: a take added
-4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c3: at [18 0]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c3: at [18 0]: notes typed
-c8592ac93032a5e2 glicol/starters/template-house.glicol, ~c3: at [18 0]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c3: at [18 10]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c3: at [18 10]: notes typed
-c8592ac93032a5e2 glicol/starters/template-house.glicol, ~c3: at [18 10]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c3: at [18 30]: the note
-dd6e613acbe6ffc0 glicol/starters/template-house.glicol, ~c3: at [18 30]: notes typed
-c8592ac93032a5e2 glicol/starters/template-house.glicol, ~c3: at [18 30]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c3: at [22 1]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c3: at [22 1]: notes typed
-f905e3758637306c glicol/starters/template-house.glicol, ~c3: at [22 1]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c3: at [19 0]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c3: at [19 0]: notes typed
+fa20c4e6144b0370 glicol/starters/template-house.glicol, ~c3: at [19 0]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c3: at [19 10]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c3: at [19 10]: notes typed
+fa20c4e6144b0370 glicol/starters/template-house.glicol, ~c3: at [19 10]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c3: at [19 30]: the note
+01aafbf3a6a96c09 glicol/starters/template-house.glicol, ~c3: at [19 30]: notes typed
+fa20c4e6144b0370 glicol/starters/template-house.glicol, ~c3: at [19 30]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, ~c3: at [23 1]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, ~c3: at [23 1]: notes typed
+f905e3758637306c glicol/starters/template-house.glicol, ~c3: at [23 1]: a slide
 85718a3293d887b0 glicol/starters/template-house.glicol, stabs: its steps
 0c522da7b5dc67f1 glicol/starters/template-house.glicol, stabs: its notes counted, a free name, what it uses
 e1cb906b04839194 glicol/starters/template-house.glicol, stabs: lifted, and fitted in
-a0b69b2c91250a96 glicol/starters/template-house.glicol, stabs: alone
+6da9aaa5f71e1001 glicol/starters/template-house.glicol, stabs: alone
 54b1f3a88e1d6eee glicol/starters/template-house.glicol, stabs: its takes
 0af269c0c9463768 glicol/starters/template-house.glicol, stabs: a take added
-4adce5be6a8cc396 glicol/starters/template-house.glicol, stabs: at [19 0]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, stabs: at [19 0]: notes typed
-31a12156809eef2a glicol/starters/template-house.glicol, stabs: at [19 0]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, stabs: at [19 12]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, stabs: at [19 12]: notes typed
-31a12156809eef2a glicol/starters/template-house.glicol, stabs: at [19 12]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, stabs: at [19 30]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, stabs: at [19 30]: notes typed
-31a12156809eef2a glicol/starters/template-house.glicol, stabs: at [19 30]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, stabs: at [22 1]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, stabs: at [22 1]: notes typed
-f905e3758637306c glicol/starters/template-house.glicol, stabs: at [22 1]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, stabs: at [20 0]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, stabs: at [20 0]: notes typed
+f193265de5c6ff9b glicol/starters/template-house.glicol, stabs: at [20 0]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, stabs: at [20 12]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, stabs: at [20 12]: notes typed
+f193265de5c6ff9b glicol/starters/template-house.glicol, stabs: at [20 12]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, stabs: at [20 30]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, stabs: at [20 30]: notes typed
+f193265de5c6ff9b glicol/starters/template-house.glicol, stabs: at [20 30]: a slide
+4adce5be6a8cc396 glicol/starters/template-house.glicol, stabs: at [23 1]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, stabs: at [23 1]: notes typed
+f905e3758637306c glicol/starters/template-house.glicol, stabs: at [23 1]: a slide
 4bc8f03c86f3930e glicol/starters/template-house.glicol, nobody: its steps
 49afd95afe2e3263 glicol/starters/template-house.glicol, nobody: its notes counted, a free name, what it uses
 34fb941f1fc23d91 glicol/starters/template-house.glicol, nobody: lifted, and fitted in
@@ -1436,69 +1443,69 @@ f905e3758637306c glicol/starters/template-house.glicol, nobody: at [0 13]: a sli
 4adce5be6a8cc396 glicol/starters/template-house.glicol, nobody: at [0 30]: the note
 bfe2ad0c42e64c70 glicol/starters/template-house.glicol, nobody: at [0 30]: notes typed
 f905e3758637306c glicol/starters/template-house.glicol, nobody: at [0 30]: a slide
-4adce5be6a8cc396 glicol/starters/template-house.glicol, nobody: at [22 1]: the note
-bfe2ad0c42e64c70 glicol/starters/template-house.glicol, nobody: at [22 1]: notes typed
-f905e3758637306c glicol/starters/template-house.glicol, nobody: at [22 1]: a slide
-39c37fe5126e6c73 glicol/starters/template-house.glicol: transposed by 2
-e1eea0d511e00e29 glicol/starters/template-house.glicol: transposed by -12
+4adce5be6a8cc396 glicol/starters/template-house.glicol, nobody: at [23 1]: the note
+bfe2ad0c42e64c70 glicol/starters/template-house.glicol, nobody: at [23 1]: notes typed
+f905e3758637306c glicol/starters/template-house.glicol, nobody: at [23 1]: a slide
+8905e103cc840cba glicol/starters/template-house.glicol: transposed by 2
+b9818b0099644864 glicol/starters/template-house.glicol: transposed by -12
 456e2e3fa05ee1e2 glicol/starters/template-house.glicol: whether its parts can be told apart
-00b1f4e0465ff10d glicol/starters/template-lofi.glicol, kick: its steps
+71c5d949b0ab46d0 glicol/starters/template-lofi.glicol, kick: its steps
 81b0157bd13c5485 glicol/starters/template-lofi.glicol, kick: its steps doubled, halved and counted
 90e8041116d78c41 glicol/starters/template-lofi.glicol, kick: its notes counted, a free name, what it uses
-5959f4eec6d0ec11 glicol/starters/template-lofi.glicol, kick: lifted, and fitted in
-c05e73569ac5e959 glicol/starters/template-lofi.glicol, kick: alone
+003411cc7262df2e glicol/starters/template-lofi.glicol, kick: lifted, and fitted in
+ab01892ad1e2599f glicol/starters/template-lofi.glicol, kick: alone
 54b1f3a88e1d6eee glicol/starters/template-lofi.glicol, kick: its takes
-466849bdcdf701b7 glicol/starters/template-lofi.glicol, kick: a take added
-3bb28345833c8dc7 glicol/starters/template-lofi.glicol, kick: the first take again
+c057dd3ad070469a glicol/starters/template-lofi.glicol, kick: a take added
+168c2b5e8b218b39 glicol/starters/template-lofi.glicol, kick: the first take again
 4adce5be6a8cc396 glicol/starters/template-lofi.glicol, kick: at [6 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-lofi.glicol, kick: at [6 0]: notes typed
-1b1b8c3758331114 glicol/starters/template-lofi.glicol, kick: at [6 0]: a slide
+f7233821ce7c31e0 glicol/starters/template-lofi.glicol, kick: at [6 0]: a slide
 b30297bcf4cfa6ac glicol/starters/template-lofi.glicol, kick: at [6 11]: the note
-dd9612b427b08082 glicol/starters/template-lofi.glicol, kick: at [6 11]: notes typed
-47d284bcaaaf8ae2 glicol/starters/template-lofi.glicol, kick: at [6 11]: a slide
+afb4a8977415344d glicol/starters/template-lofi.glicol, kick: at [6 11]: notes typed
+3702e9f5409c3fe8 glicol/starters/template-lofi.glicol, kick: at [6 11]: a slide
 4adce5be6a8cc396 glicol/starters/template-lofi.glicol, kick: at [6 30]: the note
-764e0d391436749f glicol/starters/template-lofi.glicol, kick: at [6 30]: notes typed
-1b1b8c3758331114 glicol/starters/template-lofi.glicol, kick: at [6 30]: a slide
+8ffb9e5a9b8c0396 glicol/starters/template-lofi.glicol, kick: at [6 30]: notes typed
+f7233821ce7c31e0 glicol/starters/template-lofi.glicol, kick: at [6 30]: a slide
 4adce5be6a8cc396 glicol/starters/template-lofi.glicol, kick: at [29 1]: the note
 bfe2ad0c42e64c70 glicol/starters/template-lofi.glicol, kick: at [29 1]: notes typed
 f905e3758637306c glicol/starters/template-lofi.glicol, kick: at [29 1]: a slide
-52f7bc2e6fc5cc36 glicol/starters/template-lofi.glicol, snare: its steps
+3d0c1f4baadb05c4 glicol/starters/template-lofi.glicol, snare: its steps
 4c09ab4a90c3e2a0 glicol/starters/template-lofi.glicol, snare: its steps doubled, halved and counted
 41266e0866cb567e glicol/starters/template-lofi.glicol, snare: its notes counted, a free name, what it uses
-d1c9a28e959f590c glicol/starters/template-lofi.glicol, snare: lifted, and fitted in
-a8610df771a3e4dd glicol/starters/template-lofi.glicol, snare: alone
+676e57099beb0482 glicol/starters/template-lofi.glicol, snare: lifted, and fitted in
+f0c480167953a1ed glicol/starters/template-lofi.glicol, snare: alone
 54b1f3a88e1d6eee glicol/starters/template-lofi.glicol, snare: its takes
-d0504589cf4c4079 glicol/starters/template-lofi.glicol, snare: a take added
-84f491b236a8bace glicol/starters/template-lofi.glicol, snare: the first take again
+06ff137fb299a150 glicol/starters/template-lofi.glicol, snare: a take added
+595eecc64da1047c glicol/starters/template-lofi.glicol, snare: the first take again
 4adce5be6a8cc396 glicol/starters/template-lofi.glicol, snare: at [7 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-lofi.glicol, snare: at [7 0]: notes typed
-925b462ffcb6ee53 glicol/starters/template-lofi.glicol, snare: at [7 0]: a slide
+65b4b1b94d706a59 glicol/starters/template-lofi.glicol, snare: at [7 0]: a slide
 4adce5be6a8cc396 glicol/starters/template-lofi.glicol, snare: at [7 12]: the note
-9402667cf5a0d827 glicol/starters/template-lofi.glicol, snare: at [7 12]: notes typed
-239a622d66b66dbc glicol/starters/template-lofi.glicol, snare: at [7 12]: a slide
+8d6e7b895c32fae0 glicol/starters/template-lofi.glicol, snare: at [7 12]: notes typed
+4f9161e64ecab3d0 glicol/starters/template-lofi.glicol, snare: at [7 12]: a slide
 4adce5be6a8cc396 glicol/starters/template-lofi.glicol, snare: at [7 30]: the note
 bfe2ad0c42e64c70 glicol/starters/template-lofi.glicol, snare: at [7 30]: notes typed
-925b462ffcb6ee53 glicol/starters/template-lofi.glicol, snare: at [7 30]: a slide
+65b4b1b94d706a59 glicol/starters/template-lofi.glicol, snare: at [7 30]: a slide
 4adce5be6a8cc396 glicol/starters/template-lofi.glicol, snare: at [29 1]: the note
 bfe2ad0c42e64c70 glicol/starters/template-lofi.glicol, snare: at [29 1]: notes typed
 f905e3758637306c glicol/starters/template-lofi.glicol, snare: at [29 1]: a slide
-ee8d0f9bf249c70c glicol/starters/template-lofi.glicol, hat: its steps
+5ef2cf9e2d59464f glicol/starters/template-lofi.glicol, hat: its steps
 08c31b46983b8879 glicol/starters/template-lofi.glicol, hat: its steps doubled, halved and counted
 f6b6ff9b19a22488 glicol/starters/template-lofi.glicol, hat: its notes counted, a free name, what it uses
-e23c4f3b27d2cf7e glicol/starters/template-lofi.glicol, hat: lifted, and fitted in
-b6d0bbbf6643f6f0 glicol/starters/template-lofi.glicol, hat: alone
+571bf2223071cba4 glicol/starters/template-lofi.glicol, hat: lifted, and fitted in
+9f03643418007fd0 glicol/starters/template-lofi.glicol, hat: alone
 54b1f3a88e1d6eee glicol/starters/template-lofi.glicol, hat: its takes
-d6ae8d8e74a5f67a glicol/starters/template-lofi.glicol, hat: a take added
-7a75b5fb0143dea4 glicol/starters/template-lofi.glicol, hat: the first take again
+e6d09b662214611a glicol/starters/template-lofi.glicol, hat: a take added
+258639ab748cd427 glicol/starters/template-lofi.glicol, hat: the first take again
 4adce5be6a8cc396 glicol/starters/template-lofi.glicol, hat: at [8 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-lofi.glicol, hat: at [8 0]: notes typed
-40d33d522fcc80a1 glicol/starters/template-lofi.glicol, hat: at [8 0]: a slide
+8a69cad3853ad5b9 glicol/starters/template-lofi.glicol, hat: at [8 0]: a slide
 1e14e0a87609b79f glicol/starters/template-lofi.glicol, hat: at [8 10]: the note
-c9928a11124a6b0e glicol/starters/template-lofi.glicol, hat: at [8 10]: notes typed
-b705477767140715 glicol/starters/template-lofi.glicol, hat: at [8 10]: a slide
+99f6ecc8127164b1 glicol/starters/template-lofi.glicol, hat: at [8 10]: notes typed
+e85e47940a23a16f glicol/starters/template-lofi.glicol, hat: at [8 10]: a slide
 320696980e0a0817 glicol/starters/template-lofi.glicol, hat: at [8 30]: the note
-29cbf0b9f03f39c7 glicol/starters/template-lofi.glicol, hat: at [8 30]: notes typed
-a2414f257f1c6b57 glicol/starters/template-lofi.glicol, hat: at [8 30]: a slide
+1760b61c3eb981d9 glicol/starters/template-lofi.glicol, hat: at [8 30]: notes typed
+b38383252e08cc5f glicol/starters/template-lofi.glicol, hat: at [8 30]: a slide
 4adce5be6a8cc396 glicol/starters/template-lofi.glicol, hat: at [29 1]: the note
 bfe2ad0c42e64c70 glicol/starters/template-lofi.glicol, hat: at [29 1]: notes typed
 f905e3758637306c glicol/starters/template-lofi.glicol, hat: at [29 1]: a slide
@@ -1710,86 +1717,86 @@ f905e3758637306c glicol/starters/template-lofi.glicol, nobody: at [29 1]: a slid
 310dd13472004c2c glicol/starters/template-lofi.glicol: transposed by 2
 2279377609e4ccce glicol/starters/template-lofi.glicol: transposed by -12
 456e2e3fa05ee1e2 glicol/starters/template-lofi.glicol: whether its parts can be told apart
-b2bec2f8ae1cfef5 glicol/starters/template-techno.glicol, kick: its steps
+17d35daa6f45a7fe glicol/starters/template-techno.glicol, kick: its steps
 5cabe53b19175a0b glicol/starters/template-techno.glicol, kick: its steps doubled, halved and counted
 4104bc77c7e029d7 glicol/starters/template-techno.glicol, kick: its notes counted, a free name, what it uses
-8c2eae9434e228f9 glicol/starters/template-techno.glicol, kick: lifted, and fitted in
-565140c38a783c3a glicol/starters/template-techno.glicol, kick: alone
+fa6742bebd2d7818 glicol/starters/template-techno.glicol, kick: lifted, and fitted in
+3764a97c62874f93 glicol/starters/template-techno.glicol, kick: alone
 54b1f3a88e1d6eee glicol/starters/template-techno.glicol, kick: its takes
-0e3a48226981e502 glicol/starters/template-techno.glicol, kick: a take added
-d11b4a3c7d0d4bd6 glicol/starters/template-techno.glicol, kick: the first take again
+5b49c5a6f45f414e glicol/starters/template-techno.glicol, kick: a take added
+d6bc7d276ee2b411 glicol/starters/template-techno.glicol, kick: the first take again
 4adce5be6a8cc396 glicol/starters/template-techno.glicol, kick: at [5 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, kick: at [5 0]: notes typed
-f603b336b48d4d6b glicol/starters/template-techno.glicol, kick: at [5 0]: a slide
+6d22d85d0f49b032 glicol/starters/template-techno.glicol, kick: at [5 0]: a slide
 b30297bcf4cfa6ac glicol/starters/template-techno.glicol, kick: at [5 11]: the note
-e50feec79eb01175 glicol/starters/template-techno.glicol, kick: at [5 11]: notes typed
-bbeb53b173ee2bb2 glicol/starters/template-techno.glicol, kick: at [5 11]: a slide
+b45bf1b76aa709f2 glicol/starters/template-techno.glicol, kick: at [5 11]: notes typed
+26e9343856f48774 glicol/starters/template-techno.glicol, kick: at [5 11]: a slide
 4adce5be6a8cc396 glicol/starters/template-techno.glicol, kick: at [5 30]: the note
 bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, kick: at [5 30]: notes typed
-f603b336b48d4d6b glicol/starters/template-techno.glicol, kick: at [5 30]: a slide
+6d22d85d0f49b032 glicol/starters/template-techno.glicol, kick: at [5 30]: a slide
 4adce5be6a8cc396 glicol/starters/template-techno.glicol, kick: at [23 1]: the note
 bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, kick: at [23 1]: notes typed
 f905e3758637306c glicol/starters/template-techno.glicol, kick: at [23 1]: a slide
-c224f16012208bde glicol/starters/template-techno.glicol, hat: its steps
+752818ab0165258a glicol/starters/template-techno.glicol, hat: its steps
 dc17ccba9402612a glicol/starters/template-techno.glicol, hat: its steps doubled, halved and counted
 b83e515b05f0ffc6 glicol/starters/template-techno.glicol, hat: its notes counted, a free name, what it uses
-562866496bcfbcc9 glicol/starters/template-techno.glicol, hat: lifted, and fitted in
-4c65fb7c91a87197 glicol/starters/template-techno.glicol, hat: alone
+be957bff89c5c269 glicol/starters/template-techno.glicol, hat: lifted, and fitted in
+35850867fe0d02fc glicol/starters/template-techno.glicol, hat: alone
 54b1f3a88e1d6eee glicol/starters/template-techno.glicol, hat: its takes
-869bd0fb177efc69 glicol/starters/template-techno.glicol, hat: a take added
-2d5a3849e0b3f188 glicol/starters/template-techno.glicol, hat: the first take again
+6720918ece2a6823 glicol/starters/template-techno.glicol, hat: a take added
+3cd6bb5eb9d11ee5 glicol/starters/template-techno.glicol, hat: the first take again
 4adce5be6a8cc396 glicol/starters/template-techno.glicol, hat: at [6 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, hat: at [6 0]: notes typed
-1bb2bd847f4f9616 glicol/starters/template-techno.glicol, hat: at [6 0]: a slide
+078ee33d2d5190ee glicol/starters/template-techno.glicol, hat: at [6 0]: a slide
 1e14e0a87609b79f glicol/starters/template-techno.glicol, hat: at [6 10]: the note
-c42670c45e967fba glicol/starters/template-techno.glicol, hat: at [6 10]: notes typed
-44652ad3c08457ec glicol/starters/template-techno.glicol, hat: at [6 10]: a slide
+9356ac06204bcf95 glicol/starters/template-techno.glicol, hat: at [6 10]: notes typed
+3e11ccffad730f3d glicol/starters/template-techno.glicol, hat: at [6 10]: a slide
 4adce5be6a8cc396 glicol/starters/template-techno.glicol, hat: at [6 30]: the note
 bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, hat: at [6 30]: notes typed
-1bb2bd847f4f9616 glicol/starters/template-techno.glicol, hat: at [6 30]: a slide
+078ee33d2d5190ee glicol/starters/template-techno.glicol, hat: at [6 30]: a slide
 4adce5be6a8cc396 glicol/starters/template-techno.glicol, hat: at [23 1]: the note
 bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, hat: at [23 1]: notes typed
 f905e3758637306c glicol/starters/template-techno.glicol, hat: at [23 1]: a slide
-35d0fb15345e047f glicol/starters/template-techno.glicol, ride: its steps
-07bdce095d1ba0e5 glicol/starters/template-techno.glicol, ride: its steps doubled, halved and counted
-7697733b19947bfc glicol/starters/template-techno.glicol, ride: its notes counted, a free name, what it uses
-06145a5db65e9875 glicol/starters/template-techno.glicol, ride: lifted, and fitted in
-13040e72b9ce03f8 glicol/starters/template-techno.glicol, ride: alone
-54b1f3a88e1d6eee glicol/starters/template-techno.glicol, ride: its takes
-fa6613b3670f1f99 glicol/starters/template-techno.glicol, ride: a take added
-336459f07eca0897 glicol/starters/template-techno.glicol, ride: the first take again
-4adce5be6a8cc396 glicol/starters/template-techno.glicol, ride: at [7 0]: the note
-bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, ride: at [7 0]: notes typed
-0e93c6a13fcb2c14 glicol/starters/template-techno.glicol, ride: at [7 0]: a slide
-5a195305f1dd621e glicol/starters/template-techno.glicol, ride: at [7 11]: the note
-ad728f84e7f1fbfe glicol/starters/template-techno.glicol, ride: at [7 11]: notes typed
-591190b63a2eabd4 glicol/starters/template-techno.glicol, ride: at [7 11]: a slide
-b28265b7f4a17b50 glicol/starters/template-techno.glicol, ride: at [7 30]: the note
-881eec2b7b4e0f4e glicol/starters/template-techno.glicol, ride: at [7 30]: notes typed
-c6188e17be93a690 glicol/starters/template-techno.glicol, ride: at [7 30]: a slide
-4adce5be6a8cc396 glicol/starters/template-techno.glicol, ride: at [23 1]: the note
-bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, ride: at [23 1]: notes typed
-f905e3758637306c glicol/starters/template-techno.glicol, ride: at [23 1]: a slide
-cc6f7d265a664cbe glicol/starters/template-techno.glicol, clap: its steps
-4c09ab4a90c3e2a0 glicol/starters/template-techno.glicol, clap: its steps doubled, halved and counted
-25fd339c6b127617 glicol/starters/template-techno.glicol, clap: its notes counted, a free name, what it uses
-132271736495501a glicol/starters/template-techno.glicol, clap: lifted, and fitted in
-356aad6abebd5f49 glicol/starters/template-techno.glicol, clap: alone
-54b1f3a88e1d6eee glicol/starters/template-techno.glicol, clap: its takes
-91b99143b5b71a31 glicol/starters/template-techno.glicol, clap: a take added
-6aecaea294c75847 glicol/starters/template-techno.glicol, clap: the first take again
-4adce5be6a8cc396 glicol/starters/template-techno.glicol, clap: at [8 0]: the note
-bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, clap: at [8 0]: notes typed
-6c6dd78d7c850800 glicol/starters/template-techno.glicol, clap: at [8 0]: a slide
-4adce5be6a8cc396 glicol/starters/template-techno.glicol, clap: at [8 11]: the note
-a305444b831e0691 glicol/starters/template-techno.glicol, clap: at [8 11]: notes typed
-d86aae60e86e1d5d glicol/starters/template-techno.glicol, clap: at [8 11]: a slide
-4adce5be6a8cc396 glicol/starters/template-techno.glicol, clap: at [8 30]: the note
-bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, clap: at [8 30]: notes typed
-6c6dd78d7c850800 glicol/starters/template-techno.glicol, clap: at [8 30]: a slide
-4adce5be6a8cc396 glicol/starters/template-techno.glicol, clap: at [23 1]: the note
-bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, clap: at [23 1]: notes typed
-f905e3758637306c glicol/starters/template-techno.glicol, clap: at [23 1]: a slide
+7f2f7504e0f7cbaf glicol/starters/template-techno.glicol, tick: its steps
+07bdce095d1ba0e5 glicol/starters/template-techno.glicol, tick: its steps doubled, halved and counted
+c32630b55bd60ddb glicol/starters/template-techno.glicol, tick: its notes counted, a free name, what it uses
+82ade61f34f053ec glicol/starters/template-techno.glicol, tick: lifted, and fitted in
+dc0e9dafdbeb1749 glicol/starters/template-techno.glicol, tick: alone
+54b1f3a88e1d6eee glicol/starters/template-techno.glicol, tick: its takes
+6c420d2c3d96d5f9 glicol/starters/template-techno.glicol, tick: a take added
+170adca1a9171e3c glicol/starters/template-techno.glicol, tick: the first take again
+4adce5be6a8cc396 glicol/starters/template-techno.glicol, tick: at [7 0]: the note
+bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, tick: at [7 0]: notes typed
+9939f737803be102 glicol/starters/template-techno.glicol, tick: at [7 0]: a slide
+e2ded5342b636560 glicol/starters/template-techno.glicol, tick: at [7 11]: the note
+2bdcf35828274054 glicol/starters/template-techno.glicol, tick: at [7 11]: notes typed
+669389d4dd29419f glicol/starters/template-techno.glicol, tick: at [7 11]: a slide
+4d73aef44773d400 glicol/starters/template-techno.glicol, tick: at [7 30]: the note
+3f56dc01e1289ca4 glicol/starters/template-techno.glicol, tick: at [7 30]: notes typed
+84c1fac4f69420a0 glicol/starters/template-techno.glicol, tick: at [7 30]: a slide
+4adce5be6a8cc396 glicol/starters/template-techno.glicol, tick: at [23 1]: the note
+bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, tick: at [23 1]: notes typed
+f905e3758637306c glicol/starters/template-techno.glicol, tick: at [23 1]: a slide
+c7cb6e6e55e2d987 glicol/starters/template-techno.glicol, snare: its steps
+4c09ab4a90c3e2a0 glicol/starters/template-techno.glicol, snare: its steps doubled, halved and counted
+41266e0866cb567e glicol/starters/template-techno.glicol, snare: its notes counted, a free name, what it uses
+5c6a22216176a94e glicol/starters/template-techno.glicol, snare: lifted, and fitted in
+148faa660df7c131 glicol/starters/template-techno.glicol, snare: alone
+54b1f3a88e1d6eee glicol/starters/template-techno.glicol, snare: its takes
+3198958582c203f9 glicol/starters/template-techno.glicol, snare: a take added
+7ac06b350cc5cdc4 glicol/starters/template-techno.glicol, snare: the first take again
+4adce5be6a8cc396 glicol/starters/template-techno.glicol, snare: at [8 0]: the note
+bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, snare: at [8 0]: notes typed
+d7f6ac250392f047 glicol/starters/template-techno.glicol, snare: at [8 0]: a slide
+4adce5be6a8cc396 glicol/starters/template-techno.glicol, snare: at [8 12]: the note
+c6dfbd3fdcc788b6 glicol/starters/template-techno.glicol, snare: at [8 12]: notes typed
+a86e986798653a6c glicol/starters/template-techno.glicol, snare: at [8 12]: a slide
+4adce5be6a8cc396 glicol/starters/template-techno.glicol, snare: at [8 30]: the note
+bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, snare: at [8 30]: notes typed
+d7f6ac250392f047 glicol/starters/template-techno.glicol, snare: at [8 30]: a slide
+4adce5be6a8cc396 glicol/starters/template-techno.glicol, snare: at [23 1]: the note
+bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, snare: at [23 1]: notes typed
+f905e3758637306c glicol/starters/template-techno.glicol, snare: at [23 1]: a slide
 ffc25d8dfb7c52f3 glicol/starters/template-techno.glicol, acid: its steps
 19aefcd1a03980b7 glicol/starters/template-techno.glicol, acid: its steps doubled, halved and counted
 036e822812b5fb43 glicol/starters/template-techno.glicol, acid: its notes counted, a free name, what it uses

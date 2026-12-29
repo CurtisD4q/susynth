@@ -3,7 +3,9 @@
 package audio
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 
@@ -39,6 +41,7 @@ type pulseSink struct {
 	more   *sync.Cond // Write waits on it while pulseAhead is queued
 	buf    []float32
 	closed bool
+	lost   error // the server is gone, and why it is thought so: Write says it
 	stop   chan struct{}
 	track  playTrack
 }
@@ -111,6 +114,7 @@ func (s *pulseSink) ask() {
 	t := time.NewTicker(pulseAsk)
 	defer t.Stop()
 	var dryFor, playedFor uint64
+	var no refusals
 	for {
 		select {
 		case <-s.stop:
@@ -120,8 +124,13 @@ func (s *pulseSink) ask() {
 		var r proto.GetPlaybackLatencyReply
 		sent := time.Now()
 		if err := s.c.RawRequest(&proto.GetPlaybackLatency{StreamIndex: s.play.StreamIndex(), Time: protoTime(sent)}, &r); err != nil {
+			if no.gone(err) {
+				s.lose(err)
+				return
+			}
 			continue
 		}
+		no = 0
 		back := time.Now()
 		if back.Sub(sent) > 20*time.Millisecond {
 			continue // too slow an answer to say when it was true
@@ -142,6 +151,30 @@ func (s *pulseSink) ask() {
 	}
 }
 
+// refusals counts the times in a row that the server did not say where
+// playback is.
+type refusals int
+
+// gone reports whether the server is gone, as err is what came of one more
+// question. A connection that has ended does not come back. A server that is there
+// can be too busy to answer once, or say that it does not know the stream as
+// it moves it: three times in a row it has none, or has stopped.
+func (n *refusals) gone(err error) bool {
+	*n++
+	var said proto.Error
+	return *n >= 3 || !errors.Is(err, context.DeadlineExceeded) && !errors.As(err, &said)
+}
+
+// lose has Write say that the server is gone.
+func (s *pulseSink) lose(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lost == nil && !s.closed {
+		s.lost = fmt.Errorf("%w (%w)", ErrServerGone, err)
+	}
+	s.more.Broadcast()
+}
+
 func protoTime(t time.Time) proto.Time {
 	return proto.Time{Seconds: uint32(t.Unix()), Microseconds: uint32(t.Nanosecond() / 1000)}
 }
@@ -159,19 +192,28 @@ func (s *pulseSink) Latency() time.Duration {
 
 func (s *pulseSink) Heard() (int64, time.Time, bool) { return s.track.Heard() }
 
-func (s *pulseSink) Pulled() (frames, short int64, at time.Time, ok bool) { return s.track.Pulled() }
+func (s *pulseSink) Pulled() (frames, short, later int64, at time.Time, ok bool) {
+	frames, short, later, at, ok = s.track.Pulled()
+	if s.low {
+		later = 0 // it leaves out what is over, to stay in time
+	}
+	return frames, short, later, at, ok
+}
 
 func (s *pulseSink) Write(frames []float32) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.low {
 		most := int(pulseAhead.Seconds()*48000) * 2
-		for len(s.buf) > most && !s.closed {
+		for len(s.buf) > most && !s.closed && s.lost == nil {
 			s.more.Wait()
 		}
 	}
 	if s.closed {
 		return errors.New("audio output closed")
+	}
+	if s.lost != nil {
+		return s.lost
 	}
 	s.buf = append(s.buf, frames...)
 	if s.low {

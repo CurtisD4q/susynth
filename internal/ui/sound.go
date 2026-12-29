@@ -113,6 +113,9 @@ func (a *App) heardSet() *songmodel.Set { return a.songOf(a.withSound(a.ed.Text(
 // that line is: a line the sound file added is the sound file's, by its
 // own number, and is no line of the editor's (0).
 func (a *App) placed(line int, text string) (int, string) {
+	if !a.sameTongue() {
+		return line, text
+	}
 	if w := a.sound.Where(a.lastRunText, a.mark(), line); w > 0 {
 		return 0, fmt.Sprintf("%s: line %d: %s", filepath.Base(a.sound.Path), w, text)
 	}
@@ -137,8 +140,7 @@ func (a *App) pollSound(now time.Time) {
 	if had != nil && a.sound == nil && !ok { // taken away: its mix goes with it
 		a.unmixSound(had)
 	}
-	if a.lastRunText != "" && a.playing() {
-		a.give(a.lastRunText, 0, false)
+	if a.runAgain() {
 		a.say("the sound file changed: it is heard on the next bar", false)
 	}
 }
@@ -296,7 +298,8 @@ func (a *App) keepPreset(plug string) {
 	if !p.Internal && p.Location != "" && p.Key == "" {
 		if b, err := os.ReadFile(p.Location); err == nil {
 			lib = "presets/" + soundfile.LibName(plughost.BaseName(plug)) + "/" + soundfile.LibName(filepath.Base(p.Location))
-			if print, err = soundfile.Keep(lib, b); err != nil {
+			// two folders of presets may each have a Bass: both can be kept
+			if lib, print, err = soundfile.KeepBeside(lib, b); err != nil {
 				a.say("not kept: "+withoutPath(err), true)
 				return
 			}
@@ -313,15 +316,13 @@ func (a *App) keepPreset(plug string) {
 		return
 	}
 	a.plugs.Preset(plug, p.Name)
-	a.plugTouched, a.dirty = true, true
+	a.touchPlug(plug)
 	where := "by its name"
 	if lib != "" {
 		where = "its file is in the library"
 	}
 	a.say(fmt.Sprintf("%s: preset %s kept in %s (%s)", plug, p.Name, filepath.Base(soundfile.Path(a.setFile)), where), false)
-	if a.lastRunText != "" && a.playing() {
-		a.give(a.lastRunText, 0, false)
-	}
+	a.runAgain()
 }
 
 // keepMixInSound keeps the mix as it stands in the sound file: the master's
@@ -331,8 +332,9 @@ func (a *App) keepMixInSound() {
 	if a.sound != nil {
 		maps.Copy(tracks, a.sound.Tracks) // chains not playing now stay as the file has them
 	}
-	maps.Copy(tracks, a.eng.TrackMixes())
-	master := a.eng.Mixer().Controls()
+	mix := a.eng.HandMix() // what a move did is the set's own
+	maps.Copy(tracks, mix.Tracks)
+	master := mix.Master
 	if a.editSound(func(text string) (string, error) { return soundfile.PutMix(text, master, tracks), nil }) {
 		a.say("the mix is kept in "+filepath.Base(soundfile.Path(a.setFile))+" · k keeps it under a name to go back to", false)
 	}
@@ -385,8 +387,8 @@ func (a *App) mixUnkept() bool {
 	if a.sound != nil {
 		master, tracks = a.sound.Master, a.sound.Tracks
 	}
-	def := engine.DefaultMixer.Controls()
-	for c, v := range a.eng.Mixer().Controls() {
+	mix, def := a.eng.HandMix(), engine.DefaultMixer.Controls()
+	for c, v := range mix.Master {
 		want := def[c]
 		if hv, ok := master[c]; ok {
 			want = hv
@@ -395,7 +397,7 @@ func (a *App) mixUnkept() bool {
 			return true
 		}
 	}
-	for name, t := range a.eng.TrackMixes() {
+	for name, t := range mix.Tracks {
 		want := engine.TrackMix{Level: 1}
 		if ht, ok := tracks[name]; ok {
 			want = ht

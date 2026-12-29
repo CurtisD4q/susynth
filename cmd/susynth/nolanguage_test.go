@@ -4,10 +4,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
+	"github.com/CurtisD4q/susynth/internal/knocktest"
 	"github.com/CurtisD4q/susynth/internal/modtest"
 )
 
@@ -30,7 +32,8 @@ func TestASusynthWithNoLanguage(t *testing.T) {
 	for _, args := range [][]string{{}, {first}, {"check", first}, {"check", "-json", first}, {"render", "-o", out, first}, {"midi", first},
 		{"events", first}, {"soak", first}, {"bench", first}, {"warm"}, {"chords", first}, {"start"}, {"a-command-added-later"}} {
 		said, code := run(args...)
-		if code != 1 || !strings.Contains(said, "susynth has no language yet") || !strings.Contains(said, "susynth modules add susynth-glicol-module") {
+		if code != 1 || !strings.Contains(said, "susynth has no language yet") || !strings.Contains(said, "susynth modules add susynth-glicol-module") ||
+			!strings.Contains(said, "Sonic Pi: the language of .rb sets") || !strings.Contains(said, "susynth modules add sonicpi") {
 			t.Errorf("susynth %s: %d\n%s", strings.Join(args, " "), code, said)
 		}
 	}
@@ -51,10 +54,54 @@ func TestASusynthWithNoLanguage(t *testing.T) {
 		t.Errorf("adding the language: %d\n%s", code, said)
 	}
 	if testing.Short() {
-		return // the module's files are compiled the first time
+		return
+	}
+	// adding it has compiled it: the first set waits for nothing
+	kept := func() []string {
+		in, _ := filepath.Glob(filepath.Join(dir, "cache", "compiled", "*", "*", "*"))
+		return in
+	}
+	compiled := kept()
+	if len(compiled) < 2 { // the reader and the engine
+		t.Errorf("adding the language compiled %q", compiled)
 	}
 	if said, code := run("check", first); code != 0 || !strings.Contains(said, "ok") {
 		t.Errorf("with the language added: %d\n%s", code, said)
+	}
+	if now := kept(); !slices.Equal(now, compiled) {
+		t.Errorf("the first set compiled something: %q, and before it %q", now, compiled)
+	}
+	// putting it in place of itself compiles it, too, and a cache that
+	// cannot be written does not stop it from being added
+	os.RemoveAll(filepath.Join(dir, "cache"))
+	if said, code := run("modules", "add", "-replace", src); code != 0 || !strings.Contains(said, "compiled in") || !slices.Equal(kept(), compiled) {
+		t.Errorf("put in its own place: %d, compiled %q\n%s", code, kept(), said)
+	}
+	os.RemoveAll(filepath.Join(dir, "cache"))
+	if err := os.WriteFile(filepath.Join(dir, "cache"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if said, code := run("modules", "add", "-replace", src); code != 0 || !strings.Contains(said, "will be compiled at the first start") {
+		t.Errorf("with no room for what is compiled: %d\n%s", code, said)
+	}
+	os.Remove(filepath.Join(dir, "cache"))
+	// a second language is compiled as it is added, too: its reader, for it
+	// has no engine
+	if said, code := run("modules", "add", src); code == 0 {
+		t.Errorf("added twice\n%s", said)
+	}
+	second, none := knocktest.Module(t), len(kept())
+	if said, code := run("modules", "add", second); code != 0 || !strings.Contains(said, "compiled in") || len(kept()) != none+1 {
+		t.Errorf("a second language: %d, %d files compiled\n%s", code, len(kept())-none, said)
+	}
+	doors := filepath.Join(dir, "doors.knock")
+	os.WriteFile(doors, []byte(knocktest.Set), 0o644)
+	compiled = kept()
+	if said, code := run("check", doors); code != 0 || !slices.Equal(kept(), compiled) {
+		t.Errorf("its first set: %d, compiled %q and before it %q\n%s", code, kept(), compiled, said)
+	}
+	if said, code := run("modules", "remove", "knock"); code != 0 {
+		t.Errorf("removing it: %d\n%s", code, said)
 	}
 	reader := filepath.Join(dir, "data", "modules", chosen.Name, "reader.wasm")
 	if err := os.WriteFile(reader, []byte("\x00asm, spoiled"), 0o644); err != nil {

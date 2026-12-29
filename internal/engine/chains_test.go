@@ -548,3 +548,54 @@ func TestANoteJustBeforeItsSectionPlays(t *testing.T) {
 		t.Errorf("a note a tenth of a second before its section: %d played, want 0", n)
 	}
 }
+
+// soundedFeed is a noteFeed whose notes are sounded already, or are not.
+type soundedFeed struct {
+	noteFeed
+	sounded bool
+}
+
+func (f *soundedFeed) Notes() []ChainNote {
+	notes := f.noteFeed.Notes()
+	for i := range notes {
+		notes[i].Sounded = f.sounded
+	}
+	return notes
+}
+
+// A chain's own sound, and the samples its notes name beside it: a note that
+// is sounded already is not played by the sampler as well, and a soft note
+// the sampler plays does not turn the chain's own sound down.
+func TestANoteThatIsSoundedIsNotPlayedTwice(t *testing.T) {
+	const own = 0.1
+	loudest := func(sounded bool, level float64) (lo, hi float64) {
+		e := New()
+		e.SetSFZWait(true)
+		f := &soundedFeed{sounded: sounded}
+		f.names, f.level = []string{"kit"}, own
+		f.plays = []Played{{Chain: "kit", At: 9600, Voice: "bd", Drum: "bd", Level: level}}
+		e.SetChains(f)
+		e.SetChainPlugs(map[string]ChainPlug{"kit": {Drums: true}})
+		e.Play()
+		lo = 9
+		for i := range 40 {
+			out := e.Render(480)
+			if i < 25 || i > 30 {
+				continue
+			}
+			for _, x := range out {
+				lo, hi = min(lo, float64(x)), max(hi, float64(x))
+			}
+		}
+		return lo, hi
+	}
+	if lo, hi := loudest(true, 1); math.Abs(lo-own) > 0.001 || math.Abs(hi-own) > 0.001 {
+		t.Errorf("a note that is sounded: from %v to %v, and its sound is %v", lo, hi, own)
+	}
+	if lo, hi := loudest(false, 1); hi-lo < 0.1 {
+		t.Errorf("a note that is not is not played: from %v to %v", lo, hi)
+	}
+	if lo, hi := loudest(false, 0.01); hi > own+0.02 || hi < own-0.005 || lo < own-0.02 {
+		t.Errorf("a soft sample turned the chain's own sound: from %v to %v, and it is %v", lo, hi, own)
+	}
+}

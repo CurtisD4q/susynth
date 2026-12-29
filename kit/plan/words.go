@@ -95,8 +95,8 @@ func find(kind, name string) (Word, bool) {
 // Sound is what plays a part: where its notes come from, and the settings
 // said for it, by the words it was described with or by number.
 type Sound struct {
-	Source string             `json:"source"`           // synth, sample, voice, plugin or instrument
-	Name   string             `json:"name"`             // which one
+	Source string             `json:"source"`           // synth, sample, drum, voice, plugin or instrument
+	Name   string             `json:"name"`             // which one; a drum's is the word the plan has for it (808 kick)
 	Preset string             `json:"preset,omitempty"` // a plug-in's
 	Set    map[string]float64 `json:"set,omitempty"`    // ms, Hz, %, cents and beats, by setting
 	Words  []string           `json:"words,omitempty"`
@@ -176,7 +176,7 @@ func readSource(item string) (Sound, bool, *Problem) {
 		name, preset = strings.Trim(strings.TrimSpace(name), `"`), strings.Trim(strings.TrimSpace(preset), `"`)
 		name = strings.TrimPrefix(name, `\`)
 		if name == "" || strings.ContainsAny(name+preset, `"#`) {
-			return Sound{}, false, bad(`plugin "Surge XT" preset "Brass", sample 808bd or instrument piano`, "%s needs one name", kind)
+			return Sound{}, false, bad(`plugin "Surge XT" preset "Brass", sample mykick or instrument piano`, "%s needs one name", kind)
 		}
 		return Sound{Source: strings.ToLower(kind), Name: name, Preset: preset}, true, nil
 	}

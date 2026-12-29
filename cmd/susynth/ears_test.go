@@ -45,7 +45,7 @@ func TestTurnsHearWhatThereIs(t *testing.T) {
 	for _, x := range [][2]string{
 		{"bass", "sound: sine, high cut 700 Hz\nrange: A1 to A2\nrhythm: R _ _ _ 5 _ _ _\nlength: 80%"},
 		{"keys", "sound: saw, warm, reverb 30%, room 60%\nrange: C4 to C5\nrhythm: _ x _ x\nnotes: chords\nlength: 60%"},
-		{"kick", "sound: 808 kick\nrhythm: x _ _ _ x _ _ _ x _ _ _ x _ _ _"},
+		{"kick", "sound: sample test_kick\nrhythm: x _ _ _ x _ _ _ x _ _ _ x _ _ _"},
 		{"lead", "sound: bell, reverb 40%, room 60%\nrange: A4 to E6\nlength: 90%\nnotes: motif a\nmotif a: A5 _ C6 _ | _ G5 _ _"},
 		{"bass", "rhythm: R _ R _ _ _ _ _ | R _ _ _ 5 _ _ _\nsection high\nbass rhythm: R _ _ _ _ _ _ _"},
 	} {
@@ -68,12 +68,12 @@ func TestTurnsHearWhatThereIs(t *testing.T) {
 	if err != nil || strings.Count(string(p), "part bass\n") != 1 || !strings.Contains(string(p), "  bass rhythm: R _ _ _ _ _ _ _\n") {
 		t.Errorf("the plan: %s", p)
 	}
-	whole, err := listen(set, code, true, false)
+	whole, err := listen(set, code, true, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, near := range []bool{true, false} {
-		h, err := listen(set, code, false, near)
+		h, err := listen(set, code, false, near, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

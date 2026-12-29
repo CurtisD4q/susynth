@@ -33,7 +33,7 @@ func TestMovesComeBackAsComments(t *testing.T) {
 		j.Add("track:drums", 13+float64(i)*0.25, "level", strings.TrimRight(strings.TrimRight(
 			fmtF(0.75-0.5*float64(i)/8), "0"), "."))
 	}
-	code, last := MovesCode(j, 0, 120)
+	code, last := MovesCode(j, 0, 120, "//")
 	for _, want := range []string{"live moves", "// move 1 level drums 0.75", "// move 2.5 filter bass 1200",
 		"// move 4 mute keys on", "// move 5 level drums 0.25 over 2"} {
 		if !strings.Contains(code, want) {
@@ -44,10 +44,13 @@ func TestMovesComeBackAsComments(t *testing.T) {
 	// finely the knob turned and the move was timed
 	fine := journal.New()
 	fine.Add("track:bass", 2.13147, "filter", "5968.858122607993")
-	if c, _ := MovesCode(fine, 0, 120); !strings.Contains(c, "// move 2.13 filter bass 5969\n") {
+	if c, _ := MovesCode(fine, 0, 120, "//"); !strings.Contains(c, "// move 2.13 filter bass 5969\n") {
 		t.Errorf("written finer than it is worth:\n%s", c)
 	}
-	if again, _ := MovesCode(j, last, 120); again != "" {
+	if c, _ := MovesCode(j, 0, 120, "#"); !strings.HasPrefix(c, "# ") || !strings.Contains(c, "\n# move 1 level drums 0.75") || strings.Contains(c, "//") {
+		t.Errorf("in a language whose comments begin with #:\n%s", c)
+	}
+	if again, _ := MovesCode(j, last, 120, "//"); again != "" {
 		t.Errorf("wrote the same moves twice:\n%s", again)
 	}
 

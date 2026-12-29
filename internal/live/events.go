@@ -6,7 +6,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/runner"
 )
 
 // Events plays code offline for seconds, as the editor would, and tells
@@ -14,15 +16,21 @@ import (
 // happens on: the chains heard whenever they change, every note (its
 // chain, MIDI note, what plays it, how long it sounds, and where in the
 // code it lights), a song's sections as they start, and what the set
-// says in the log. With then, that code is run halfway through, as
-// Alt+Enter would.
+// says in the log. With then, that set is run halfway through, as when it
+// is opened and Alt+Enter runs it.
 func Events(eng *engine.Engine, cacheDir, code string, seconds float64, then string) ([]string, error) {
-	s := New(eng, cacheDir)
+	return EventsIn(chosen.Runner(), eng, cacheDir, code, seconds, then)
+}
+
+// EventsIn is Events for a set in the language l.
+func EventsIn(l runner.Runner, eng *engine.Engine, cacheDir, code string, seconds float64, then string) ([]string, error) {
+	s := NewIn(l, eng, cacheDir)
 	defer s.Close()
 	<-s.ready
 	if err := s.Err(); err != nil {
 		return nil, err
 	}
+	s.feed.forAFile()
 	var out []string
 	add := func(at int64, format string, a ...any) {
 		out = append(out, fmt.Sprintf("%d ", at)+fmt.Sprintf(format, a...))
@@ -63,6 +71,7 @@ func Events(eng *engine.Engine, cacheDir, code string, seconds float64, then str
 		}
 		said = len(notes)
 	}
+	s.OfSet(1)
 	s.Run(code, 1)
 	tell(0)
 	var chains []string
@@ -72,6 +81,7 @@ func Events(eng *engine.Engine, cacheDir, code string, seconds float64, then str
 		s.tick()
 		at := eng.Rendered()
 		if then != "" && until >= half {
+			s.OfSet(2)
 			s.Run(then, 2)
 			then = ""
 		}
@@ -93,7 +103,7 @@ func Events(eng *engine.Engine, cacheDir, code string, seconds float64, then str
 			}
 		}
 		if err := s.feed.takeErr(); err != nil {
-			return fmt.Errorf("Glicol itself failed: %s", firstLine(err.Error()))
+			return fmt.Errorf("%s itself failed: %s", s.in().title(), firstLine(err.Error()))
 		}
 		return nil
 	}, func([]float32) error { return nil })

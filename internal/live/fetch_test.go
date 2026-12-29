@@ -144,6 +144,33 @@ func TestASetAsksBeforeItFetches(t *testing.T) {
 	}
 }
 
+// The samples folder that was chosen in Settings is the one a fetched sample goes
+// in, and the person's own there are still there after it.
+func TestAFetchedSampleGoesInTheChosenFolder(t *testing.T) {
+	byDefault, chosen := ownFolders(t), t.TempDir()
+	site, host, _ := sampleSite(t)
+	if err := os.WriteFile(filepath.Join(chosen, "mine.wav"), toneWAV(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	synth.LoadSamples(chosen)
+	AllowHost(host)
+	out, notes, _ := render(t, "// ##addSampleFiles(\"kick\", \""+site.URL+"/kick.wav\")#\no: seq 60 >> sp \\kick\np: seq 60 >> sp \\mine", 1)
+	for _, n := range notes {
+		if n.Kind == "err" || n.Warn {
+			t.Errorf("%+v", n)
+		}
+	}
+	if peak(out) < 0.05 {
+		t.Error("it is not heard")
+	}
+	if _, err := os.Stat(filepath.Join(chosen, "kick.wav")); err != nil {
+		t.Error(err)
+	}
+	if ents, _ := os.ReadDir(byDefault); len(ents) > 0 {
+		t.Errorf("%d files in the folder that was not chosen", len(ents))
+	}
+}
+
 func TestWhatIsNotFetched(t *testing.T) {
 	dir := ownFolders(t)
 	site, host, asked := sampleSite(t)
@@ -184,11 +211,11 @@ func TestWhatIsNotFetched(t *testing.T) {
 		t.Error("a site that was not allowed was asked, by being sent on to")
 	}
 
-	// Glicol's own samples keep their names, and the person's own sample wins
+	// a module's samples keep their names, and the person's own sample wins
 	n := asked.Load()
-	_, notes, _ := render(t, "// ##addSampleFiles(\"808bd\", \""+site.URL+"/kick.wav\")#\no: seq 60 >> sp \\808bd", 0.5)
-	if len(notes) != 2 || !notes[0].Warn || !strings.Contains(notes[0].Text, "one of Glicol's own") {
-		t.Errorf("a Glicol sample's name:\n%s", kinds(notes))
+	_, notes, _ := render(t, "// ##addSampleFiles(\"test_kick\", \""+site.URL+"/kick.wav\")#\no: seq 60 >> sp \\test_kick", 0.5)
+	if len(notes) != 2 || !notes[0].Warn || !strings.Contains(notes[0].Text, "a sample a module brings") {
+		t.Errorf("a module's sample's name:\n%s", kinds(notes))
 	}
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "mine.wav"), toneWAV(), 0o644)

@@ -81,7 +81,8 @@ func heardAsPlanned(t *testing.T, text string, grown bool) {
 	got, _, notes, err := Collect(engine.New(), testCache, code, p.Seconds()-0.01)
 	if err != nil || len(notes) > 0 {
 		for _, n := range notes {
-			if n.Kind == "err" || n.Warn {
+			// the plan's words for drums mean samples that are not here: silent, and as planned
+			if n.absent == "" && (n.Kind == "err" || n.Warn) {
 				t.Fatalf("%v %v\n%s", err, n, code)
 			}
 		}
@@ -224,6 +225,6 @@ func randomPlan(r *rand.Rand) string {
 	fmt.Fprintf(&b, "part keys\nsound: triangle, decay 400 ms\nrange: C3 to C6\nrhythm: %s\nnotes: chords\n", grid("x X o -"))
 	fmt.Fprintf(&b, "part lead\nsound: bell, glassy\nrange: C4 to C6\nnotes: motif m\nmotif m: C5 _ E5 - G5 | A5 F5 _\n")
 	fmt.Fprintf(&b, "part arp\nsound: saw, plucked\nrange: C4 to C6\nrhythm: %s\nnotes: %s\n", grid("x x o"), pick("arp up", "arp down", "arp updown", "tones", "roots"))
-	fmt.Fprintf(&b, "part kick\nsound: 808 kick\npart hat\nsound: closed hat\npart perc\nsound: cowbell\nrhythm: %s\n", grid("x X o"))
+	fmt.Fprintf(&b, "part kick\nsound: sample test_kick\npart hat\nsound: sample test_hat\npart perc\nsound: sample test_clap\nrhythm: %s\n", grid("x X o"))
 	return b.String()
 }

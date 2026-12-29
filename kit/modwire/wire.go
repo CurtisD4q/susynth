@@ -55,6 +55,7 @@ const (
 	AskDrumNames         = "drum-names"         // lang.DrumNamer.DrumNames
 	AskExample           = "example"            // lang.Exampler.Example: its kind in label, its name in name
 	AskHelp              = "help"               // lang.Helper.Help
+	AskPlanDrums         = "plan-drums"         // lang.PlanDrummer.PlanDrums: others in text
 
 	AskGrid            = "grid"              // lang.Stepper.Grid
 	AskGridDoubled     = "grid-doubled"      // lang.Stepper.GridDoubled
@@ -99,6 +100,8 @@ const (
 	CanStart   = "starters" // lang.Starter
 	CanDrums   = "drums"    // lang.DrumNamer
 	CanHelp    = "help"     // lang.Helper
+
+	CanPlanDrums = "plan-drums" // lang.PlanDrummer
 
 	CanSteps = "steps" // lang.Stepper: grid and the three of a grid
 	CanNotes = "notes" // lang.NoteWriter: type-notes to chords-code
@@ -150,6 +153,8 @@ type Question struct {
 	// Conduct is what a question of making a set ready for an engine
 	// carries (conduct.go).
 	Conduct *Conduct `json:"conduct,omitempty"`
+	// Play is what a question of playing notes carries (ahead.go).
+	Play *Play `json:"play,omitempty"`
 }
 
 // Answer is the answer to one: Error, or what was asked for.
@@ -162,7 +167,7 @@ type Answer struct {
 	Mistakes    []lang.Mistake    `json:"mistakes,omitempty"`
 	Notes       *score.Part       `json:"notes,omitempty"`
 	Edits       []lang.Edit       `json:"edits,omitempty"`
-	Entries     []lang.Entry      `json:"entries,omitempty"` // sounds, presets
+	Entries     []lang.Entry      `json:"entries,omitempty"` // sounds, presets, plan-drums
 	Names       []string          `json:"names,omitempty"`   // fx-names; a grid's words, parts
 	Text        string            `json:"text,omitempty"`    // code a call gives, or what it says
 	Yes         bool              `json:"yes,omitempty"`     // varies; and whether a call that reports it could be done
@@ -172,6 +177,7 @@ type Answer struct {
 	Takes       []lang.KeptTake   `json:"takes,omitempty"`
 	Drums       *lang.DrumNames   `json:"drums,omitempty"`
 	Conducted   *Conducted        `json:"conducted,omitempty"`
+	Given       *lang.Given       `json:"given,omitempty"` // until
 }
 
 // Reply is a reader's answer to the question in q, as JSON: what a
@@ -188,8 +194,8 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 			out = fail(fmt.Sprint("the reader stopped: ", p))
 		}
 	}()
-	var ask Question
-	if err := json.Unmarshal(q, &ask); err != nil {
+	ask, err := readQuestion(q)
+	if err != nil {
 		return fail("the question is not read: " + err.Error())
 	}
 	if ask.Effects != nil {
@@ -212,6 +218,7 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	starter, starts := r.(lang.Starter)
 	drummer, drums := r.(lang.DrumNamer)
 	helper, helps := r.(lang.Helper)
+	planDrummer, plansDrums := r.(lang.PlanDrummer)
 	var a Answer
 	switch {
 	case ask.Ask == AskDescribe:
@@ -227,7 +234,7 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 			can string
 			has bool
 		}{{CanCatalog, shows}, {CanShelf, shelves}, {CanFXNames, namesFX}, {CanSite, sites}, {CanVary, varies},
-			{CanSteps, steps}, {CanNotes, writesNotes}, {CanTakes, keeps}, {CanParts, moves}, {CanSolo, solos}, {CanExample, examples}, {CanStart, starts}, {CanDrums, drums}, {CanHelp, helps}} {
+			{CanSteps, steps}, {CanNotes, writesNotes}, {CanTakes, keeps}, {CanParts, moves}, {CanSolo, solos}, {CanExample, examples}, {CanStart, starts}, {CanDrums, drums}, {CanHelp, helps}, {CanPlanDrums, plansDrums}} {
 			if c.has {
 				a.Can = append(a.Can, c.can)
 			}
@@ -246,6 +253,9 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 		}
 		if _, ok := lang.As[lang.SetWriter](r); ok {
 			a.Can = append(a.Can, CanSets)
+		}
+		if _, ok := lang.As[lang.NotePlayer](r); ok {
+			a.Can = append(a.Can, CanPlay)
 		}
 	case ask.Ask == AskRead:
 		got := r.Read(ask.Code)
@@ -282,6 +292,8 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 		a.Text = catalog.FirstSet()
 	case ask.Ask == AskPresets && shelves:
 		a.Entries = shelf.Presets()
+	case ask.Ask == AskPlanDrums && plansDrums:
+		a.Entries, a.Text = planDrummer.PlanDrums()
 	case ask.Ask == AskFXNames && namesFX:
 		a.Names = fx.FXNames()
 	case ask.Ask == AskSite && sites:
@@ -383,11 +395,13 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	case ask.Ask == AskExample && examples:
 		a.Text = exampler.Example(ask.Label, ask.Name)
 	default:
-		if !conduct(r, ask, &a) {
+		if known, err := play(r, ask, &a); err != nil {
+			return fail(err.Error())
+		} else if !known && !conduct(r, ask, &a) {
 			return fail("this reader does not answer " + fmt.Sprintf("%q", ask.Ask))
 		}
 	}
-	out, err := json.Marshal(a)
+	out, err = writeAnswer(a)
 	if err != nil {
 		return fail("the answer is not written: " + err.Error())
 	}

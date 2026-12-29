@@ -78,6 +78,7 @@ func (m Mixer) Apply(s MixerSet) Mixer {
 type mixerState struct {
 	set      Mixer
 	pre, amp float32 // the gains, gliding to the settings (about 20 ms)
+	hold     int     // frames the volume does not go up for yet, and is then where it is set
 	started  bool
 	hp, lp   [2]mixBiquad
 	hpOn     bool
@@ -170,7 +171,14 @@ func (s *mixerState) process(mix []float32) {
 	}
 	for i := 0; i+1 < len(mix); i += 2 {
 		s.pre += (float32(m.PreAmp) - s.pre) * glide
-		s.amp += (float32(m.Amp) - s.amp) * glide
+		if to := float32(m.Amp); s.hold == 0 || to < s.amp {
+			s.amp += (to - s.amp) * glide
+		}
+		if s.hold > 0 {
+			if s.hold--; s.hold == 0 {
+				s.amp = max(s.amp, float32(m.Amp))
+			}
+		}
 		l, r := mix[i]*s.pre, mix[i+1]*s.pre
 		if s.hpOn {
 			l, r = float32(s.hp[0].run(float64(l))), float32(s.hp[1].run(float64(r)))
@@ -265,6 +273,7 @@ func clip1(v float32) float32 {
 func (e *Engine) SetMixer(s MixerSet) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	e.handed(s)
 	e.mixer.set = e.mixer.set.Apply(s)
 }
 

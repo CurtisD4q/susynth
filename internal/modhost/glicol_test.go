@@ -172,7 +172,7 @@ func askedToRead(t *testing.T, l lang.Reader, src string) *answers {
 	if !ok {
 		t.Fatal("Glicol has no checker")
 	}
-	sets := setsIn(t, src, "internal/live/testdata/compat/ok", "internal/live/testdata/compat/refused", "internal/live/testdata/sound", "glicol/presets", "glicol/starters", "examples")
+	sets := setsIn(t, src, "internal/live/testdata/compat/ok", "internal/live/testdata/compat/refused", "internal/live/testdata/compat/missing", "internal/live/testdata/sound", "glicol/presets", "glicol/starters", "examples")
 	if len(sets) < 100 {
 		t.Fatalf("%d sets to read", len(sets))
 	}
@@ -252,6 +252,12 @@ func askedWhatItHas(t *testing.T, l lang.Reader, src string) *answers {
 		t.Fatalf("drum names: %v", ok)
 	}
 	a.say("its drum names", drums.DrumNames())
+	pd, ok := lang.As[lang.PlanDrummer](l)
+	if !ok {
+		t.Fatal("no drums for a plan")
+	}
+	planned, others := pd.PlanDrums()
+	a.say("its drums for a plan", planned, others)
 	site, ok := lang.As[lang.SiteWriter](l)
 	if !ok {
 		t.Fatal("no site")

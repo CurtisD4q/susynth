@@ -28,6 +28,8 @@ func TestUnfit(t *testing.T) {
 		{"Surge XT#2", false, ""},
 		{"surge", false, ""},
 		{"vst3:Dexed", false, ""},
+		{"reverb", true, "a bus has it without the word through: {//} bus NAME reverb"},
+		{"Echo phase 0.25", true, "{//} bus NAME echo phase 0.25"},
 		{"revrb", true, "no effect or plug-in here has that name (did you mean reverb?)"},
 		{"reverbe", true, "did you mean reverb?"},
 		{"rever", true, "did you mean reverb?"},
@@ -43,13 +45,52 @@ func TestUnfit(t *testing.T) {
 		{"MVerb", false, "it is an effect"},
 		{"Dexed", true, "it is an instrument"},
 	} {
-		got := Unfit(found, c.name, c.fx, effects)
+		got := Unfit(found, c.name, c.fx, effects, Buses{})
 		if (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
 			t.Errorf("%q (an effect: %v): %q, want %q", c.name, c.fx, got, c.want)
 		}
 	}
 	// with no plug-ins and no modules there is nothing to offer
-	if got := Unfit(nil, "revrb", true, nil); got == "" || strings.Contains(got, "did you mean") {
+	if got := Unfit(nil, "revrb", true, nil, Buses{}); got == "" || strings.Contains(got, "did you mean") {
 		t.Errorf("with nothing here: %q", got)
+	}
+}
+
+// An effect that the set's language does not take is refused on a bus too:
+// it is not offered, however near a name is to it. One that it takes is.
+func TestAnEffectTheLanguageDoesNotTake(t *testing.T) {
+	effects := []string{"ixi_techno", "nbpf", "rbpf", "nrbpf", "reverb"}
+	for name, want := range map[string]string{
+		"ixi_techno":      noEffect,
+		"nbpf":            noEffect,
+		"rbpf":            noEffect,
+		"nrbpf res 0.5":   noEffect,
+		"reverb room 0.5": "it is no plug-in, and a bus has it without the word through: {//} bus NAME reverb room 0.5",
+		"revrb":           noEffect + " (did you mean reverb?)",
+	} {
+		if got := Unfit(nil, name, true, effects, Buses{Takes: []string{"reverb"}}); got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+	if got := Unfit(nil, "ixi_tecno", true, effects, Buses{Takes: []string{"reverb"}}); strings.Contains(got, "ixi_techno") {
+		t.Errorf("a slip for one: %q", got)
+	}
+	// what the language has to say of one comes first
+	says := Buses{Takes: []string{"reverb"}, Says: func(name string) string { return map[string]string{"nbpf": "take a filter"}[name] }}
+	if got := Unfit(nil, "nbpf", true, effects, says); got != "take a filter" {
+		t.Errorf("the language's own words: %q", got)
+	}
+	if got := Unfit(nil, "rbpf", true, effects, says); got != noEffect {
+		t.Errorf("where it has none: %q", got)
+	}
+	// with the module that has them not added, the language takes none
+	// or it takes them all the same, for the set to be told of the module
+	for _, takes := range [][]string{{}, {"reverb"}, nil} {
+		if got := Unfit(nil, "reverb", true, effects, Buses{Takes: takes, Here: []string{}}); !strings.HasPrefix(got, "it is an effect the sonicpi module brings, and that module's effects are not here (susynth modules add; https://") {
+			t.Errorf("with no module, and %q taken: %q", takes, got)
+		}
+	}
+	if got := Unfit(nil, "reverb", true, effects, Buses{Takes: []string{"reverb"}, Here: []string{"reverb"}}); !strings.HasPrefix(got, "it is no plug-in, and a bus has it") {
+		t.Errorf("with the module: %q", got)
 	}
 }

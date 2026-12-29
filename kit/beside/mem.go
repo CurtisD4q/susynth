@@ -5,16 +5,19 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 	"unsafe"
 )
 
 // Memory two programs share: one makes a region (Share), tells the other
 // its path, and both then read and write the same bytes with no copying
-// between them. The region is a file in the system's memory-backed folder
-// (/dev/shm on Linux; the temporary folder elsewhere), mapped into both
-// programs, which only this account can open. The program that made it
-// removes the file when it closes its Region, or as soon as the other has
-// it open (Unlink), so that nothing is left if it ends without closing.
+// between them. On Linux the region is a file with no name that no program can
+// make shorter (sealed_linux.go), and its path is this program's open file.
+// Where the system has none it is a file in the memory-backed folder (/dev/shm;
+// the temporary folder elsewhere). It is mapped into both programs, and only
+// this account can open it. The program that made it lets go of the file when
+// it closes its Region, or as soon as the other has it open (Unlink), so that
+// nothing is left if it ends without closing.
 
 // ErrNoShare means this system has no shared memory here yet.
 var ErrNoShare = errors.New("memory two programs share is not there on this system yet")
@@ -28,7 +31,12 @@ type Region struct {
 	Data []byte // the shared bytes; not to be used after Close
 
 	owner bool
+	file  *os.File // the sealed file, until Unlink or Close
 }
+
+// lingers is how long a region's file is kept that was let go before the other
+// program said it has it open: longer than that program is waited for.
+const lingers = time.Minute
 
 // CanShare reports whether Share and Open work on this system.
 func CanShare() bool { return canShare }
@@ -49,13 +57,16 @@ func Share(name string, size int) (*Region, error) {
 	if size <= 0 || size > MaxRegion {
 		return nil, fmt.Errorf("a shared region of %d bytes is not allowed", size)
 	}
-	var clean strings.Builder
-	for _, r := range name {
-		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
-			clean.WriteRune(r)
+	name = clean(name)
+	if f, err := sealed(name, size); err == nil {
+		data, err := mapFile(f, size)
+		if err != nil {
+			f.Close()
+			return nil, err
 		}
+		return &Region{Path: f.Name(), Data: data, owner: true, file: f}, nil
 	}
-	f, err := os.CreateTemp(shareDir(), clean.String()+"-*.shm") // made 0600: this account only
+	f, err := os.CreateTemp(shareDir(), name+"-*.shm") // made 0600: this account only
 	if err != nil {
 		return nil, err
 	}
@@ -93,6 +104,9 @@ func Open(path string, size int) (*Region, error) {
 	if !fi.Mode().IsRegular() || fi.Size() < int64(size) {
 		return nil, fmt.Errorf("%s does not hold %d bytes", path, size)
 	}
+	if isProc(path) && !keepsSize(f) {
+		return nil, fmt.Errorf("%s is no region of memory", path)
+	}
 	data, err := mapFile(f, size)
 	if err != nil {
 		return nil, err
@@ -108,9 +122,13 @@ func (r *Region) Close() error {
 	}
 	err := unmap(r.Data)
 	r.Data = nil
-	if r.owner {
+	if r.owner && r.file != nil {
+		// the other program may be about to open it, by the number it has here:
+		// that is not to be another file's by then
 		r.owner = false
-		if e := os.Remove(r.Path); err == nil && !os.IsNotExist(e) {
+		time.AfterFunc(lingers, func() { r.file.Close() })
+	} else if r.owner {
+		if e := r.Unlink(); err == nil && !os.IsNotExist(e) {
 			err = e
 		}
 	}
@@ -125,6 +143,9 @@ func (r *Region) Unlink() error {
 		return nil
 	}
 	r.owner = false
+	if r.file != nil {
+		return r.file.Close()
+	}
 	return os.Remove(r.Path)
 }
 
@@ -137,3 +158,16 @@ func Float32s(b []byte) []float32 {
 	}
 	return unsafe.Slice((*float32)(unsafe.Pointer(&b[0])), len(b)/4)
 }
+
+// clean is what of a name can be in a file's.
+func clean(name string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
+			return r
+		}
+		return -1
+	}, name)
+}
+
+// isProc reports whether a path is another program's open file.
+func isProc(path string) bool { return strings.HasPrefix(path, "/proc/") }

@@ -74,7 +74,7 @@ func TestTonesOnARecording(t *testing.T) {
 // A long sample is drawn from a picture made once.
 func BenchmarkSamplePanel(b *testing.B) {
 	a := testApp()
-	a.ed = newEditor("x: seq 60 >> sp \\guitar\n")
+	a.ed = newEditor("x: seq 60 >> sp \\test_string\n")
 	f := newFrame(100, 30, a.th.Base)
 	for b.Loop() {
 		a.drawSamples(f, 100, 30)

@@ -13,6 +13,7 @@
 package modhost
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -29,6 +30,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -50,6 +52,9 @@ type Options struct {
 	// it checked (modules.Read, modules.List): Open does not do it again.
 	// The file it runs is held to its sha256 all the same
 	Checked bool
+	// Once is for one that is not started again here when it stops: who
+	// plays with it opens another, and gives that its set
+	Once bool
 	// Coming is the reader on its way, from Soon; nil: it is loaded now
 	Coming *Coming
 }
@@ -76,11 +81,20 @@ const (
 // (lang.Checker, lang.PartWriter, lang.Catalog and the rest).
 type Reader struct {
 	name string
-	wait time.Duration
+	wait time.Duration // how long it may take to answer, but for a long set (runner.Longer)
+	ran  int           // how long the set is that it was last run with, in bytes; mu's
 
-	mu sync.Mutex
-	guest
-	dead error
+	// for Close, which does not wait for mu, held over a question: what is
+	// asked, or was last, and that nothing more is to be
+	now struct {
+		sync.Mutex
+		asked  guest
+		closed bool
+	}
+
+	mu    sync.Mutex
+	guest guest
+	dead  error
 	// a reader that stops is started again: how, when it stopped, and the
 	// texts it stopped on, which it is not asked about again. boot is nil
 	// for what is not started again here: one that is closed, and a
@@ -89,9 +103,10 @@ type Reader struct {
 	stops []time.Time
 	fatal [][sha256.Size]byte
 
-	desc lang.Description
-	can  []string
-	told told
+	desc  lang.Description
+	can   []string
+	plays bool // it gives notes ahead of time (Notes)
+	told  told
 
 	// the readings last given, newest first: the editor asks for the
 	// reading of the same text many times between two keys
@@ -102,11 +117,64 @@ type Reader struct {
 	}
 }
 
-// guest is a module's file as it runs.
-type guest struct {
+// guest is a module's file as it runs: in a sandbox here (sandboxed), or in
+// the module's helper (beside).
+type guest interface {
+	// answer is the bytes it answers a question's with, in most at the most.
+	// An error is one that is asked nothing more.
+	answer(question []byte, most time.Duration) ([]byte, error)
+	// quit has a question that is being answered, and every one after, end at
+	// once with an error. It is called beside answer, by one who does not wait.
+	quit()
+	shut() error
+}
+
+// sandboxed is a module's file in a sandbox inside susynth.
+type sandboxed struct {
 	rt                wazero.Runtime
 	mod               api.Module
 	alloc, call, free api.Function
+	asked             context.Context // over once it has quit
+	over              context.CancelFunc
+}
+
+func (g sandboxed) quit() { g.over() }
+
+func (g sandboxed) shut() error {
+	g.over()
+	return g.rt.Close(context.Background())
+}
+
+func (g sandboxed) answer(question []byte, most time.Duration) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(g.asked, most)
+	defer cancel()
+	got, err := g.alloc.Call(ctx, uint64(len(question)))
+	if err != nil {
+		return nil, err
+	}
+	if !g.mod.Memory().Write(uint32(got[0]), question) {
+		return nil, errors.New("it gave no room for the question")
+	}
+	got, err = g.call.Call(ctx, got[0], uint64(len(question)))
+	if err != nil {
+		if g.asked.Err() != nil {
+			err = errClosed
+		} else if ctx.Err() != nil {
+			err = fmt.Errorf("no answer in %v", most)
+		}
+		return nil, err
+	}
+	at, size := uint32(got[0]>>32), uint32(got[0])
+	if size > maxAnswer {
+		return nil, errors.New("its answer is too large")
+	}
+	out, ok := g.mod.Memory().Read(at, size)
+	if !ok {
+		return nil, errors.New("its answer is not in its memory")
+	}
+	out = slices.Clone(out) // the memory is the guest's, and changes
+	_, err = g.free.Call(ctx, uint64(at))
+	return out, err
 }
 
 // A reader is started again up to so many times in so long. One that stops
@@ -211,31 +279,39 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 	if r.guest, err = c.run(m.Name); err != nil {
 		return fail(err)
 	}
-	shut := func(err error) (*Reader, error) {
-		r.rt.Close(context.Background())
+	if err := r.introduced(m.Manifest, role == "reader"); err != nil {
+		r.guest.shut()
 		return fail(err)
 	}
+	if role == "reader" && !o.Once {
+		r.boot = func() (guest, error) { return start(context.Background(), wasm, m.Name, o) }
+	}
+	return r, nil
+}
+
+// introduced has what was just started say what it is and what it can do.
+func (r *Reader) introduced(m modules.Manifest, reader bool) error {
 	a, err := r.ask(modwire.Question{Ask: modwire.AskDescribe})
 	switch {
 	case err != nil:
-		return shut(err)
+		return err
 	case a.Wire != modwire.Wire:
-		return shut(fmt.Errorf("it answers in form %d, and this susynth asks in form %d", a.Wire, modwire.Wire))
-	case a.Description == nil && role == "reader":
-		return shut(errors.New("it does not describe itself"))
+		return fmt.Errorf("it answers in form %d, and this susynth asks in form %d", a.Wire, modwire.Wire)
+	case a.Description == nil && reader:
+		return errors.New("it does not describe itself")
 	}
-	if role == "reader" {
-		if r.desc, err = describe(*a.Description, m.Manifest); err != nil {
-			return shut(err)
+	if reader {
+		if r.desc, err = describe(*a.Description, m); err != nil {
+			return err
 		}
-		r.boot = func() (guest, error) { return start(context.Background(), wasm, m.Name, o) }
 	}
+	r.plays = slices.Contains(a.Can, modwire.CanPlay)
 	for _, c := range a.Can {
 		if slices.Contains(abilities, c) && !slices.Contains(r.can, c) {
 			r.can = append(r.can, c)
 		}
 	}
-	return r, nil
+	return nil
 }
 
 // start starts a module's file.
@@ -260,7 +336,7 @@ type compiled struct {
 // be stopped at any moment. The time it has to start runs from here.
 func compile(ctx context.Context, wasm []byte, o Options) *compiled {
 	c := &compiled{cache: o.CacheDir, outer: ctx, limit: o.Start}
-	c.in, c.cancel = context.WithTimeout(ctx, o.Start)
+	c.in, c.cancel = context.WithTimeout(inPlace(ctx), o.Start)
 	for mended := false; ; {
 		cfg := wasmcache.With(wazero.NewRuntimeConfig().WithCloseOnContextDone(true).WithMemoryLimitPages(maxPages), c.cache)
 		c.rt = wazero.NewRuntimeWithConfig(ctx, cfg)
@@ -293,13 +369,14 @@ func (c *compiled) close() {
 // run starts it.
 func (c *compiled) run(name string) (guest, error) {
 	defer c.cancel()
-	g := guest{rt: c.rt}
+	g := sandboxed{rt: c.rt}
+	g.asked, g.over = context.WithCancel(context.Background())
 	fail := func(err error) (guest, error) {
 		g.rt.Close(context.Background())
 		if c.in.Err() != nil && c.outer.Err() == nil {
 			err = fmt.Errorf("it did not start in %v", c.limit)
 		}
-		return guest{}, firstLine(err)
+		return nil, firstLine(err)
 	}
 	if c.err != nil {
 		return fail(c.err)
@@ -339,16 +416,22 @@ func (r *Reader) Stopped() error {
 	return r.dead
 }
 
-// Close stops the reader. Every question after is answered as of a reader
-// that has stopped.
+// Close stops the reader, and does not wait for a question it is at. Every
+// question after is answered as of a reader that has stopped.
 func (r *Reader) Close() error {
+	r.now.Lock()
+	r.now.closed = true
+	if r.now.asked != nil {
+		r.now.asked.quit()
+	}
+	r.now.Unlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.dead == nil || r.boot != nil {
 		r.dead = errors.New("it has been closed")
 	}
 	r.boot = nil
-	return r.rt.Close(context.Background())
+	return r.guest.shut()
 }
 
 // revive starts a reader that has stopped again, for a question about
@@ -367,8 +450,22 @@ func (r *Reader) revive(text [sha256.Size]byte) bool {
 	return true
 }
 
+// errClosed is the answer to a question that Close did not wait for.
+var errClosed = errors.New("it was closed as it was asked")
+
 // errStoppedOn is the answer about a text the reader stopped on before.
 var errStoppedOn = errors.New("it stopped on this text before, and is not asked about it again")
+
+// written is a question as it crosses: JSON, with < and > as they are, and
+// not as the six characters each that a web page would need. A set is full
+// of them, and a reader takes its time over each character.
+func written(q modwire.Question) ([]byte, error) {
+	var b bytes.Buffer
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	err := e.Encode(q)
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), err
+}
 
 // ask asks one question. A reader that cannot be asked, or that answers
 // what is not an answer, is closed: what state it is in is not known.
@@ -380,7 +477,7 @@ func (r *Reader) ask(q modwire.Question) (modwire.Answer, error) {
 			q.Effects = []string{}
 		}
 	}
-	b, err := json.Marshal(q)
+	b, err := written(q)
 	if err != nil {
 		return a, err
 	}
@@ -402,35 +499,19 @@ func (r *Reader) ask(q modwire.Question) (modwire.Answer, error) {
 		if len(r.stops) > maxStops {
 			r.dead = fmt.Errorf("%w, as it has %d times now: it is asked again in some minutes", r.dead, len(r.stops))
 		}
-		r.rt.Close(context.Background())
+		r.guest.shut()
 		return a, r.dead
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), r.wait)
-	defer cancel()
-	got, err := r.alloc.Call(ctx, uint64(len(b)))
+	r.now.Lock()
+	if r.now.asked = r.guest; r.now.closed {
+		r.guest.quit()
+	}
+	r.now.Unlock()
+	if q.Ask == modwire.AskRun { // the first notes of a long set take longer too: Ruby, say, compiles it then
+		r.ran = len(q.Code)
+	}
+	out, err := r.guest.answer(b, r.wait+runner.Longer(max(len(q.Code), r.ran)))
 	if err != nil {
-		return stop(err)
-	}
-	if !r.mod.Memory().Write(uint32(got[0]), b) {
-		return stop(errors.New("it gave no room for the question"))
-	}
-	got, err = r.call.Call(ctx, got[0], uint64(len(b)))
-	if err != nil {
-		if ctx.Err() != nil {
-			err = fmt.Errorf("no answer in %v", r.wait)
-		}
-		return stop(err)
-	}
-	at, size := uint32(got[0]>>32), uint32(got[0])
-	if size > maxAnswer {
-		return stop(errors.New("its answer is too large"))
-	}
-	out, ok := r.mod.Memory().Read(at, size)
-	if !ok {
-		return stop(errors.New("its answer is not in its memory"))
-	}
-	out = slices.Clone(out) // the memory is the reader's, and changes
-	if _, err := r.free.Call(ctx, uint64(at)); err != nil {
 		return stop(err)
 	}
 	if err := json.Unmarshal(out, &a); err != nil {

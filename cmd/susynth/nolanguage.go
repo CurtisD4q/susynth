@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -44,18 +43,32 @@ func noLanguage(why error) string {
 	if broken {
 		add = "add -replace"
 		fmt.Fprintf(&b, "susynth cannot use the %s module you added: %v\nPut a good one in its place:\n\n", chosen.Name, why)
+	} else if others := besideMain(); len(others) > 0 {
+		fmt.Fprintf(&b, "susynth can check, render, export, hear and soak sets in %s. For the editor, for a %s set, and to have a set written, it needs the %s module too.\n",
+			strings.Join(others, ", "), chosen.Ending, chosen.Name)
 	} else {
-		b.WriteString("susynth has no language yet, so it cannot play a set. Each live-coding language is a module that you add.\n")
+		b.WriteString("susynth has no language yet, so it cannot play a set. Each live-coding language is a module that you add: one of these, or both.\n")
 	}
 	for _, k := range modules.KnownModules() {
-		if k.Kind != modules.KindLanguage || broken && k.Name != chosen.Name {
+		if !k.IsLanguage() || (broken || len(besideMain()) > 0) && k.Name != chosen.Name {
 			continue
 		}
 		if !broken {
-			fmt.Fprintf(&b, "\nFor %s sets:\n\n", strings.Join(k.Extensions, " "))
+			fmt.Fprintf(&b, "\n%s: %s (%s)\n\n", k.Title, k.Brings(), k.Size())
 		}
-		fmt.Fprintf(&b, "  git clone %s\n  susynth modules %s %s\n", k.Source, add, path.Base(k.Source))
+		b.WriteString(strings.ReplaceAll(k.HowTo("  "), "susynth modules add ", "susynth modules "+add+" "))
 	}
-	b.WriteString("\nThen start susynth again. susynth modules lists what else can be added.\n")
+	b.WriteString("\nThen start susynth again.\n")
 	return b.String()
+}
+
+// besideMain are the names of the languages that have been added beside the
+// main one.
+func besideMain() (names []string) {
+	for _, l := range chosen.All() {
+		if !l.Main {
+			names = append(names, l.Name)
+		}
+	}
+	return names
 }

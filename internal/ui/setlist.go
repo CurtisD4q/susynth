@@ -1,9 +1,6 @@
 package ui
 
 import (
-	"github.com/CurtisD4q/min-base/safefile"
-	mint "github.com/CurtisD4q/min-kit"
-
 	"bytes"
 	"fmt"
 	"os"
@@ -12,6 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CurtisD4q/min-base/safefile"
+	mint "github.com/CurtisD4q/min-kit"
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/midi"
@@ -124,6 +124,12 @@ func (a *App) goLive(i int) {
 		return
 	}
 	name := a.setlist[i]
+	if p, err := setTarget(name, true, chosen.Ending); err == nil && a.toLoad(p, func() {
+		a.discardUntil = time.Now().Add(time.Minute) // that was asked
+		a.goLive(slices.Index(a.setlist, name))
+	}) {
+		return
+	}
 	a.loadSetAs(name, performed)
 	if a.statusErr {
 		return
@@ -132,19 +138,25 @@ func (a *App) goLive(i int) {
 		return
 	}
 	a.live = i
-	a.seq.Stop(false)
+	if a.tongue().name == a.seq.Language() { // else what plays goes on until its language is ready
+		a.seq.Stop(false)
+	}
 	a.eval(true)
 	if !a.statusErr {
-		a.say(fmt.Sprintf("LIVE %d/%d: %s", i+1, len(a.setlist), name), false)
+		said := fmt.Sprintf("LIVE %d/%d: %s", i+1, len(a.setlist), name)
+		if a.seq.IsReady() && a.seq.Waiting() {
+			said += a.w(", when {Lang} is ready")
+		}
+		a.say(said, false)
 	}
 }
 
-// mayReplaceEditor checks before a set from the list replaces unsaved code:
+// mayReplaceEditor checks before another set replaces unsaved code:
 // a pop-up off the Play page, and on it a second press within 4 seconds.
 func (a *App) mayReplaceEditor() bool {
 	if a.dirty && a.page != pagePlay && a.inMint {
 		// Off the Play page a pop-up asks; on it nothing covers the code.
-		if !mint.Confirm("Unsaved changes", "The editor has changes that are not saved. Discard them and load the next set? (^S saves first.)") {
+		if !mint.Confirm("Unsaved changes", "The editor has changes that are not saved. Discard them and load the other set? (^S saves first.)") {
 			return false
 		}
 	} else if a.dirty && time.Now().After(a.discardUntil) {
@@ -178,6 +190,32 @@ func (a *App) liveStep(d int) {
 
 // ---- MIDI file export ------------------------------------------------------------------
 
+// checked is what the sequencer says code cannot be played for, before it is
+// exported. A sound that is not there, or what the code says, is no reason
+// not to. In another language than the one it has it is not asked: the
+// export finds that out, and does not hold the keys up.
+func (a *App) checked(in tongue, code string) []live.Note {
+	if in.name != a.seq.Language() {
+		return nil
+	}
+	return slices.DeleteFunc(a.seq.Check(code), func(n live.Note) bool { return n.Kind != "err" && n.Kind != "ask" || n.Warn || n.Absent() != "" })
+}
+
+// absentFrom says which samples a set was played without, there being none
+// by those names: "" where it had them all.
+func absentFrom(ns []live.Note) string {
+	var names []string
+	for _, n := range ns {
+		if s := n.Absent(); s != "" && !slices.Contains(names, `\`+s) {
+			names = append(names, `\`+s)
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return "without " + strings.Join(names, ", ") + " (there is no such sample here) · "
+}
+
 // exportMIDI (Alt+x) plays the editor's code in a second, silent Glicol for
 // the given number of seconds and writes the notes its seqs played as a
 // Standard MIDI File in the recordings folder. The music that is playing
@@ -186,7 +224,8 @@ func (a *App) exportMIDI(seconds int) {
 	if a.unplayed() {
 		return
 	}
-	if ns := a.seq.Check(a.ed.Text()); len(ns) > 0 {
+	in := a.tongue()
+	if ns := a.checked(in, a.ed.Text()); len(ns) > 0 {
 		a.errs = nil
 		for _, n := range ns {
 			a.errs = append(a.errs, codeErr{Line: n.Line - 1, Text: n.Text})
@@ -194,12 +233,12 @@ func (a *App) exportMIDI(seconds int) {
 		a.say(a.w("cannot export: {Lang} refuses the code (see the line marked)"), true)
 		return
 	}
-	code := a.ed.Text()
+	code, base := a.ed.Text(), a.seq.Base() // the tempo it is heard at, where it names none
 	a.say(fmt.Sprintf("exporting %d seconds of MIDI…", seconds), false)
 	go func() {
 		msg, isErr := func() (string, bool) {
 			e := engine.New()
-			played, order, ns, err := live.Collect(e, paths.CacheDir(), code, float64(seconds))
+			played, order, ns, err := live.CollectAt(in.run, e, paths.CacheDir(), base, code, float64(seconds))
 			if err != nil {
 				return "export failed: " + err.Error(), true
 			}
@@ -208,6 +247,7 @@ func (a *App) exportMIDI(seconds int) {
 					return "export stopped: " + n.Text, true
 				}
 			}
+			without := absentFrom(ns)
 			bpm := e.BPM()
 			notes, names, skipped := midi.FromPlayed(played, bpm, order)
 			if len(notes) == 0 {
@@ -230,7 +270,7 @@ func (a *App) exportMIDI(seconds int) {
 			if skipped > 0 {
 				msg += fmt.Sprintf(", %d sample hit(s) left out", skipped)
 			}
-			return msg, false
+			return without + msg, without != ""
 		}()
 		a.later(msg, isErr)
 	}()

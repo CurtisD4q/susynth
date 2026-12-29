@@ -30,6 +30,9 @@ type Conduct struct {
 	// Seed is where the random numbers of a set's own programs begin
 	// (nil: a new one, by chance, each time they are run).
 	Seed func() int64
+	// Voices is that a language which gives notes brings voices that sound
+	// them: nothing of the program's stands in for one.
+	Voices bool
 }
 
 // Conducted is a language as the sequencer runs it, from what it answers
@@ -78,6 +81,7 @@ func (p readied) Steps(bpm float64) map[string]lang.Steps {
 
 func (r conducted) Reader() lang.Reader          { return r.c.Reader }
 func (r conducted) Engine() lang.Engine          { return r.c.Engine }
+func (r conducted) HasVoices() bool              { return r.c.Voices }
 func (r conducted) OwnSound() string             { return r.c.Conductor.OwnSound() }
 func (r conducted) VersionOf(code string) string { return r.c.Conductor.VersionOf(code) }
 

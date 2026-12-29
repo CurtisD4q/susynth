@@ -57,26 +57,26 @@ func TestAModuleIsReadAndChecked(t *testing.T) {
 		t.Fatalf("%+v %v", m, err)
 	}
 	for why, change := range map[string]func(*Manifest){
-		"form":                         func(m *Manifest) { m.Susynth = 0 },
-		"later susynth":                func(m *Manifest) { m.Susynth = Format + 1 },
-		"name":                         func(m *Manifest) { m.Name = "../taps" },
-		"name is not":                  func(m *Manifest) { m.Name = "Taps" },
-		"knows a language and effects": func(m *Manifest) { m.Kind = "engine" },
-		"version":                      func(m *Manifest) { m.Version = "" },
-		"more than a line":             func(m *Manifest) { m.About = "a\nb" },
-		"too long":                     func(m *Manifest) { m.About = "a\x1b[2J" },
-		"names no files":               func(m *Manifest) { m.Files = nil },
-		"ending of its files":          func(m *Manifest) { m.Extensions = nil },
-		"not a file ending":            func(m *Manifest) { m.Extensions = []string{"taps"} },
-		`"reader" file`:                func(m *Manifest) { delete(m.Files, "reader") },
-		"plain file name":              func(m *Manifest) { m.Files["engine"] = File{Name: "../engine.wasm"} },
-		"not a plain file name":        func(m *Manifest) { m.Files["engine"] = File{Name: "sub/engine.wasm"} },
-		"a plain file name":            func(m *Manifest) { m.Files["engine"] = File{Name: "Module.JSON"} },
-		"named twice":                  func(m *Manifest) { m.Files["engine"] = File{Name: "READER.wasm"} },
-		"hex digits":                   func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: "abc"} },
-		"sha256 differs":               func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: sum("OTHER")} },
-		"it has no":                    func(m *Manifest) { m.Files["extra"] = File{Name: "missing.wasm"} },
-		"what a file is for":           func(m *Manifest) { m.Files["Bad Role"] = File{Name: "engine2.wasm"} },
+		"form":                                func(m *Manifest) { m.Susynth = 0 },
+		"later susynth":                       func(m *Manifest) { m.Susynth = Format + 1 },
+		"name":                                func(m *Manifest) { m.Name = "../taps" },
+		"name is not":                         func(m *Manifest) { m.Name = "Taps" },
+		"knows a language, effects, and both": func(m *Manifest) { m.Kind = "engine" },
+		"version":                             func(m *Manifest) { m.Version = "" },
+		"more than a line":                    func(m *Manifest) { m.About = "a\nb" },
+		"too long":                            func(m *Manifest) { m.About = "a\x1b[2J" },
+		"names no files":                      func(m *Manifest) { m.Files = nil },
+		"ending of its files":                 func(m *Manifest) { m.Extensions = nil },
+		"not a file ending":                   func(m *Manifest) { m.Extensions = []string{"taps"} },
+		`"reader" file`:                       func(m *Manifest) { delete(m.Files, "reader") },
+		"plain file name":                     func(m *Manifest) { m.Files["engine"] = File{Name: "../engine.wasm"} },
+		"not a plain file name":               func(m *Manifest) { m.Files["engine"] = File{Name: "sub/engine.wasm"} },
+		"a plain file name":                   func(m *Manifest) { m.Files["engine"] = File{Name: "Module.JSON"} },
+		"named twice":                         func(m *Manifest) { m.Files["engine"] = File{Name: "READER.wasm"} },
+		"hex digits":                          func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: "abc"} },
+		"sha256 differs":                      func(m *Manifest) { m.Files["engine"] = File{Name: "engine.wasm", SHA256: sum("OTHER")} },
+		"it has no":                           func(m *Manifest) { m.Files["extra"] = File{Name: "missing.wasm"} },
+		"what a file is for":                  func(m *Manifest) { m.Files["Bad Role"] = File{Name: "engine2.wasm"} },
 	} {
 		bad := taps()
 		change(&bad)
@@ -327,4 +327,54 @@ func TestNeeds(t *testing.T) {
 	is("broken", map[string]bool{"OLD": true})
 	os.RemoveAll(dir)
 	is("removed", map[string]bool{"\x00asmREADER": false})
+}
+
+// A module that is both a language and effects is of form 2: its helper program
+// reads its sets, so it has a program and no reader. What is of form 1 is taken
+// as it was, by either.
+func TestAModuleThatIsBoth(t *testing.T) {
+	is := func() Manifest {
+		return Manifest{
+			Susynth: 2, Name: "rounds", Kind: KindBoth, Version: "1.0.0", Extensions: []string{".rounds"},
+			Files: map[string]File{"helper-linux-amd64": {Name: "helper", SHA256: sum("ELF")}, "words": {Name: "words.wasm", SHA256: sum("W")}},
+		}
+	}
+	files := map[string]string{"helper": "ELF", "words.wasm": "W", "reader.wasm": "\x00asm"}
+	dir := filepath.Join(t.TempDir(), "modules")
+	m, err := Add(dir, write(t, filepath.Join(t.TempDir(), "rounds"), is(), files), false)
+	if err != nil || !m.Runs() || !m.IsLanguage() || !m.HasEffects() {
+		t.Fatal(m, err)
+	}
+	if path, ok := m.Helper("linux", "amd64"); !ok || filepath.Base(path) != "helper" {
+		t.Errorf("its helper: %s %v", path, ok)
+	}
+	if good, _ := Languages(dir); len(good) != 1 || good[0].Name != "rounds" {
+		t.Errorf("the languages: %+v", good)
+	}
+	for why, change := range map[string]func(*Manifest){
+		`both a language and effects is of form 2 ("susynth": 2)`:     func(m *Manifest) { m.Susynth = 1 },
+		"written for a later susynth (form 3; this one reads form 2)": func(m *Manifest) { m.Susynth = 3 },
+		"says the ending of its files":                                func(m *Manifest) { m.Extensions = nil },
+		"only one that is both a language and effects has voices": func(m *Manifest) {
+			m.Kind, m.Extensions, m.Voices = KindEffects, nil, true
+		},
+		"have a helper program for each system":            func(m *Manifest) { delete(m.Files, "helper-linux-amd64") },
+		"does not give its sha256":                         func(m *Manifest) { m.Files["helper-linux-amd64"] = File{Name: "helper"} },
+		"words.wasm is not the file its module says it is": func(m *Manifest) { m.Files["words"] = File{Name: "words.wasm", SHA256: sum("X")} },
+		`and it names a "reader" file too`:                 func(m *Manifest) { m.Files["reader"] = File{Name: "reader.wasm"} },
+		"knows a language, effects, and both":              func(m *Manifest) { m.Kind = "neither" },
+	} {
+		bad := is()
+		change(&bad)
+		if _, err := Read(write(t, filepath.Join(t.TempDir(), "rounds"), bad, files)); err == nil || !strings.Contains(err.Error(), why) {
+			t.Errorf("%s: %v", why, err)
+		}
+	}
+	for _, form := range []int{1, 2} {
+		one := taps()
+		one.Susynth = form
+		if err := one.check(); err != nil || !one.IsLanguage() || one.HasEffects() {
+			t.Errorf("a language of form %d: %v", form, err)
+		}
+	}
 }

@@ -68,7 +68,7 @@ func (g *given) variant(scored runner.Prepared, key int, bpm float64) string {
 // playing as it runs: the one playing now, by its name, or the first when
 // none plays yet. tempo is 0 for a section, or a set, with none of its own.
 func (s *Seq) sectionNow(code string) (name string, key int, tempo float64) {
-	song := s.in.songOf(code).Song
+	song := s.in().songOf(code).Song
 	if len(song.Sections) == 0 {
 		return "", 0, 0
 	}
@@ -122,7 +122,7 @@ func (s *Seq) giveSection(next int, end float64) {
 	// same code told where its beats count from (Begun) is asked again
 	var scored runner.Prepared
 	for {
-		scored = s.in.Rescore(g.code, to.Name, key, bpm, end, from, end)
+		scored = g.in.Rescore(g.code, to.Name, key, bpm, end, from, end)
 		s.mu.Lock()
 		if s.given != g {
 			s.mu.Unlock()
@@ -149,13 +149,13 @@ func (s *Seq) giveSection(next int, end float64) {
 		s.Eng.SetBPMAt(0, 0)
 		if key != sent || rescored {
 			code := g.variant(scored, key, bpm)
-			parts, _ := s.in.Split(code, have, home)
+			parts, _ := g.in.Split(code, have, home)
 			s.feed.setCodeAtBar(s.besideOld(scored), parts, g.samples, id, g.back)
 		}
 		return
 	}
 	code := g.variant(scored, key, bpm)
-	parts, _ := s.in.Split(code, have, home)
+	parts, _ := g.in.Split(code, have, home)
 	at := s.Eng.SampleAtBeat(end)
 	s.feed.restartOn(&restart{at: at, bpm: bpm, bar: s.Eng.Bar(), code: s.besideOld(scored), parts: parts, samples: g.samples, run: id, back: g.back})
 	s.Eng.SetBPMAt(at, bpm)
@@ -215,7 +215,7 @@ func (s *Seq) Song() SongView {
 // (with that section's chains as the code now says, from there), or starts
 // again from the top if its section is gone.
 func (s *Seq) useSong(code string, at, base float64, own bool) {
-	song, heard := s.in.songIn(code), s.in.heardOf(code)
+	song, heard := s.in().songIn(code), s.in().heardOf(code)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(song.Sections) == 0 {
@@ -338,7 +338,7 @@ func (s *Seq) stepSong() {
 	}
 	if stop {
 		s.note(Note{Kind: "log", Text: "the song has ended"})
-		s.Stop(false)
+		s.halt(false)
 	}
 }
 

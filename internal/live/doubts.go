@@ -43,6 +43,20 @@ func Doubts(l lang.Reader, code string) []lang.Mistake {
 			say(b.Line, "bus %s: %s", b.Name, why)
 		}
 	}
+	for _, name := range s.HeardParts() {
+		in := []string{""}
+		if len(s.Song.Sections) > 0 {
+			in = nil
+			for _, sec := range s.Song.Sections {
+				if sec.All || slices.Contains(sec.Parts, name) {
+					in = append(in, sec.Name)
+				}
+			}
+		}
+		if line, why := s.Score.Undrummed(name, in); why != "" {
+			say(line, "%s: %s", name, why)
+		}
+	}
 	slices.SortStableFunc(out, func(a, b lang.Mistake) int { return a.Line - b.Line })
 	return out
 }

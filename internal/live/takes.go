@@ -3,9 +3,11 @@ package live
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
@@ -49,9 +51,13 @@ var silenceSample = []float32{0, 0, 0, 0}
 // and fitted samples under the names of their versions, and those
 // samples. A recording new or changed is asked for (made by startTakes).
 func (s *Seq) prepareSamples(code string, asking bool) (string, []sample, []Note) {
-	takes, fits := slices.Clone(s.in.songOf(code).Takes), slices.Clone(s.in.songOf(code).Fits)
+	takes, fits := slices.Clone(s.in().songOf(code).Takes), slices.Clone(s.in().songOf(code).Fits)
+	here, came := s.come(code)
 	if len(takes) == 0 && len(fits) == 0 {
-		return code, nil, nil
+		if len(here) == 0 {
+			return code, nil, nil
+		}
+		return s.in().RenameSamples(code, here), came, nil
 	}
 	names := map[string]string{}
 	var extra []sample
@@ -105,8 +111,12 @@ func (s *Seq) prepareSamples(code string, asking bool) (string, []sample, []Note
 			} else {
 				src, err = sampleCalled(f.Name)
 			}
-			if err != nil || src == nil || len(src.Data) == 0 {
-				notes = append(notes, Note{Kind: "err", Line: f.Line, Text: fmt.Sprintf("fit: there is no sample called \\%s", f.Name)})
+			if err != nil {
+				notes = append(notes, Note{Kind: "err", Line: f.Line, Text: "fit: " + err.Error()})
+				continue
+			}
+			if src == nil || len(src.Data) == 0 {
+				notes = append(notes, Note{Kind: "err", Line: f.Line, Text: fmt.Sprintf("fit: there is no sample called \\%s", f.Name), absent: f.Name})
 				continue
 			}
 			beat := 60 / bpm * float64(src.Rate)
@@ -135,7 +145,77 @@ func (s *Seq) prepareSamples(code string, asking bool) (string, []sample, []Note
 		}
 	}
 	s.mu.Unlock()
-	return s.in.RenameSamples(code, names), extra, notes
+	for name, as := range here {
+		if names[name] == "" { // neither recorded nor fitted
+			names[name] = as
+		}
+	}
+	return s.in().RenameSamples(code, names), append(extra, came...), notes
+}
+
+// stoodIn keeps the names of the samples there are none of, which the
+// engines were given silence for.
+func (s *Seq) stoodIn(samples []sample) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, sm := range samples {
+		if sm.absent {
+			if s.stood == nil {
+				s.stood = map[string]bool{}
+			}
+			s.stood[sm.name] = true
+		}
+	}
+}
+
+// hereSuffix ends the name an engine has such a sample by.
+const hereSuffix = "__here"
+
+// setsName is the name a set gives a sample that an engine has by a name of
+// its own: a recording's or a fitted sample's version (take__r2, loop__f1), or one
+// that came later. The person is shown the set's (feed.takeNotes, on the
+// thread that makes the sound).
+func setsName(name string) string {
+	i := strings.LastIndex(name, "__")
+	if i <= 0 {
+		return name
+	}
+	end := name[i+2:]
+	if name[i:] == hereSuffix || len(end) > 1 && (end[0] == 'r' || end[0] == 'f') && strings.Trim(end[1:], "0123456789") == "" {
+		return name[:i]
+	}
+	return name
+}
+
+// come are the samples code names that were not there when it was run
+// before, and are now, and the names they play under. An engine keeps the
+// sample it was given under a name, and that was silence, so each has
+// another name, as a recording has.
+func (s *Seq) come(code string) (names map[string]string, came []sample) {
+	names = map[string]string{}
+	s.mu.Lock()
+	stood := maps.Clone(s.stood)
+	s.mu.Unlock()
+	if len(stood) == 0 {
+		return names, nil
+	}
+	for _, use := range s.in().Samples(code) {
+		if !stood[use.Name] || names[use.Name] != "" {
+			continue
+		}
+		sm, err := sampleCalled(use.Name)
+		if err != nil || sm == nil || len(sm.Data) == 0 {
+			continue // still not there, or not to be read: said as any other is
+		}
+		as := use.Name + hereSuffix
+		names[use.Name] = as
+		rate := sm.Rate
+		if rate <= 0 {
+			rate = engine.SampleRate
+		}
+		came = append(came, sample{name: as, left: sm.Data, right: sm.Right, rate: rate})
+	}
+	return names, came
 }
 
 // startTakes starts the recordings asked for, from beat on: each takes
@@ -189,11 +269,11 @@ func (s *Seq) takeRecordings() {
 		st.ver++
 		st.data = &sample{name: name + "__r" + strconv.Itoa(st.ver), left: r.Left, right: r.Right, rate: engine.SampleRate}
 	}
-	code, id, running := s.lastUserCode, s.lastRunID, s.running
+	code, id, set, running := s.lastUserCode, s.lastRunID, s.lastSet, s.running
 	s.quiet = true
 	s.mu.Unlock()
 	if running && code != "" {
-		s.run(id, code)
+		s.run(id, set, code)
 		s.note(Note{Kind: "log", Text: "recorded: the new take plays"})
 	}
 	s.mu.Lock()
@@ -231,7 +311,7 @@ func (s *Seq) sliced(name string) (src *synth.Sample, version string, err error)
 	}
 	src, err = sampleCalled(name)
 	if err == nil && (src == nil || len(src.Data) == 0) {
-		err = errors.New(noSample(name))
+		err = errors.New(NoSample(name))
 	}
 	return src, name, err
 }

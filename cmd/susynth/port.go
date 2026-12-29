@@ -179,7 +179,7 @@ func songOfSet(path string) (score.Song, error) {
 		out.Tempos = append(out.Tempos, score.Tempo{At: beat, BPM: t})
 		at, beat = at+float64(s.Bars)*bar*60/t, beat+float64(s.Bars)*bar
 	}
-	played, order, notes, err := live.Collect(engine.New(), paths.CacheDir(), code, seconds)
+	played, order, notes, err := live.CollectIn(playing, engine.New(), paths.CacheDir(), code, seconds)
 	for _, n := range notes {
 		if n.Kind == "err" {
 			return out, fmt.Errorf("line %d: %s", n.Line, n.Text)
@@ -188,6 +188,7 @@ func songOfSet(path string) (score.Song, error) {
 	if err != nil {
 		return out, err
 	}
+	printNotes(path, asItPlayed(notes))
 	parts := map[string]*score.SongPart{}
 	for _, p := range played {
 		sec := float64(p.At) / engine.SampleRate

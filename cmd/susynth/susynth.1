@@ -96,12 +96,10 @@ leave such a comment line out and play the rest;
 .B check
 is stricter, to find it. A warning or a note leaves the set ok. An effect or a sample whose module is
 not added is refused too, with its line and the module to add. Given several sets, or a
-folder (every
-.B .glicol
-file in it), it says so for each one and ends with how many play. With
+folder (every set in it, in each language you have added), it says so for each one and ends with how many play. With
 .BR -listen ,
-each set Glicol takes is also played for a few seconds, and one that is silent
-counts as not playing. With
+each set its language takes is also played for a few seconds, and one that is silent
+counts as not playing; what went wrong as it played is said. With
 .BR -fetch ,
 the sets may fetch the samples they ask for from the web. With
 .BR -json ,
@@ -258,8 +256,15 @@ susynth itself holds no language, no effects and no samples: Glicol and its samp
 Glicol module's, without which no set is played, and the effects the Sonic Pi module's,
 without which a set that asks for one is not played. With none added, \fBmodules\fR says where
 the two are.
-susynth fetches no module itself. Of languages, this version plays Glicol only; it can read a
-set in another (\fBcheck\fR).
+susynth fetches no module itself.
+.IP
+A set is in the language that has its file's ending: where this page says \fIset.glicol\fR, a set in
+any other language you have added can stand, and \fBcheck\fR, \fBrender\fR, \fBexport\fR,
+\fBmidi\fR, \fBevents\fR, \fBsoak\fR, \fBhear\fR and \fBbalance\fR take it. A language may give its
+notes and no sound: its module's voices or susynth's own play them then, and it has nothing for \fBrender \-raw\fR
+or \fBbench\fR. A render waits for every note, and writes no file where the language stops giving
+them. What a language cannot do is said. The editor, and a set made of a plan or of notes, need the
+Glicol module.
 .TP
 .BR web " [\fB\-o\fR \fIfile\fR] \fIset.glicol\fR"
 Print the set as glicol.org can play it: each chain that plays the built\-in voice written in Glicol's own nodes (a saw for each vowel through three low\-passes), and the tempo as ##setBPM. What is heard only in susynth (plug\-ins, sections, buses) is named, line by line. The set is left as it is.
@@ -280,8 +285,7 @@ List free plug-ins that play in susynth, those tried with it and those not yet, 
 Try each plug-in on a short phrase as it comes, and say which work, which change nothing until a control is set, and which are silent or broken.
 .TP
 .B samples
-List Glicol's own samples by name (none are listed until the Glicol module is added), the sample banks found in the samples folder, and the aliases: names that
-code asks for and Glicol's samples lack, each playing the sample it means.
+List the sample banks found in the samples folder, and by name the samples that the modules you have added bring (the Glicol module brings none).
 .B "samples packs"
 lists free sample libraries, and
 .BI "samples install" " NAME"
@@ -606,12 +610,11 @@ carried as it was released: what it fails on
 .BR expr )
 is refused, and plays with the line left out.
 .TP
-.B "beat: seq 60 _ 60 60 >> sp \e808bd"
+.B "beat: seq 60 _ 60 60 >> sp \ekick"
 A sample for each step:
 .B sp
-plays one of Glicol's own samples (the ones glicol.org loads), or a bank from your samples
-folder, which wins when it has the same name. A few names that code asks for and Glicol's set lacks play the
-sample they mean (\e808hh plays \e808ch).
+plays a file or a bank from your samples folder. Glicol's own samples (the ones glicol.org
+loads) are not here. A name there is no sample for is silent, and the log says so.
 .PP
 The Sounds page lists every node and sample, with an example that plays as it is.
 Enter plays two bars of the example, made by Glicol on the side; i puts it in the set.
@@ -842,9 +845,11 @@ Export the sound to FLAC, MP3 (by ffmpeg or lame) or WAV, mastered to the set's
 .B // master
 loudness when it names one.
 .B Alt+P
-packs the song, its state and the samples it plays into one
-.I .glicolpack
-file.
+packs the song, its state and the samples it plays into two files:
+.I NAME.to-share.glicolpack
+to give to others, with nothing to undo in it, and
+.I NAME.working.glicolpack
+to go on with, which has the undo history.
 .SH THE MIDI DEVICE
 .B Alt+K
 lists the MIDI devices in a pop-up, and a number puts that one beside the

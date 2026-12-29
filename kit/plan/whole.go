@@ -376,7 +376,7 @@ func (r *reader) onePart(s *Section, o *Part, drummer string, missing map[string
 	if o.Sound.Source == "" {
 		fix := "sound: saw, warm"
 		if o.Drum() {
-			fix = "sound: 808 kick (or clap, closed hat, ride...)"
+			fix = "sound: kick (or snare, closed hat...)"
 		}
 		lacks("what it sounds like", fix)
 	}
@@ -398,7 +398,7 @@ func (r *reader) onePart(s *Section, o *Part, drummer string, missing map[string
 			}
 		}
 		if o.Sound.Source == "synth" && o.Sound.Name != "noise" || o.Sound.Source == "voice" {
-			r.say(o.said["sound"].line, bad("a sample (808 kick, clap, closed hat...) or noise", "part %s is a %s, which has no pitch, and a %s needs one", o.Name, o.Job, strings.TrimSpace(o.Sound.Source+" "+o.Sound.Name)))
+			r.say(o.said["sound"].line, bad("a drum (kick, snare, closed hat...), a sample or noise", "part %s is a %s, which has no pitch, and a %s needs one", o.Name, o.Job, strings.TrimSpace(o.Sound.Source+" "+o.Sound.Name)))
 		}
 		if degrees || o.Notes != "" {
 			r.say(o.Line, bad("rhythm: x _ X _, and no notes line", "part %s is a %s, which has no notes to choose", o.Name, o.Job))
@@ -423,7 +423,7 @@ func (r *reader) onePart(s *Section, o *Part, drummer string, missing map[string
 	if o.High == 0 {
 		lacks("how high it plays", "range: C2 to C4")
 	}
-	if _, rings := o.Sound.Set["decay"]; o.Length == "" && !rings && o.Sound.Source != "sample" {
+	if _, rings := o.Sound.Set["decay"]; o.Length == "" && !rings && o.Sound.Source != "sample" && o.Sound.Source != "drum" {
 		lacks("how long its notes last", "length: 80%, or a decay in its sound (decay 300 ms)")
 	}
 	if o.High == 0 {
