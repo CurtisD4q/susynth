@@ -589,6 +589,10 @@ func check(args []string) int {
 		for i := range notes {
 			notes[i].Line, notes[i].Text = place(notes[i].Line, notes[i].Text)
 		}
+		scripts := live.WroteNothing(playing, code)
+		for i, h := range scripts {
+			scripts[i].Line, scripts[i].Text = place(h.Line, h.Text)
+		}
 		// from here on the set is looked at as its JavaScript writes it, and
 		// what is said names the lines as they are in the file
 		if played, _, back := live.Written(playing, code); back != nil {
@@ -612,6 +616,9 @@ func check(args []string) int {
 			add := func(line int, kind, text string) {
 				line, text = place(line, text)
 				c.Problems = append(c.Problems, checkProblem{line, kind, text})
+			}
+			for _, h := range scripts {
+				c.Problems = append(c.Problems, checkProblem{h.Line, "note", h.Text})
 			}
 			for _, h := range hintsOf(code) {
 				add(h.Line, "note", h.Text)
@@ -660,6 +667,9 @@ func check(args []string) int {
 			continue
 		}
 		// what plays, but not as it may seem: said, and the set still plays
+		for _, h := range scripts {
+			fmt.Fprintf(stderr, "%s: note: %s\n", at(h.Line), h.Text)
+		}
 		for _, h := range hintsOf(code) {
 			line, text := place(h.Line, h.Text)
 			fmt.Fprintf(stderr, "%s: note: %s\n", at(line), text)
