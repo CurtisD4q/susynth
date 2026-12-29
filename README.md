@@ -1273,7 +1273,7 @@ end
 sounds it uses most, such as `:loop_amen` and `:bd_haus`, are among those that are left out: they are silent here. A sample of your own by that name plays instead.
 
 **Change it while it plays.** Edit a line and press `Alt+Enter` again. As in Sonic Pi, a loop you changed plays the round it is in to its end, and the next round is the
-new one; the others play on, and a loop that is new begins at once. **Changes heard** in Settings makes no difference to that. If the new version has a mistake, you read why, with its line, and the one that worked
+new one; the others play on, and a loop that is new begins when the run comes to it. **Changes heard** in Settings makes no difference to that. If the new version has a mistake, you read why, with its line, and the one that worked
 plays on. Otherwise than in Sonic Pi, a loop you take out of the set stops, and what plays outside a loop begins again. A synth or an effect that you change *above* a loop is heard when the loop begins anew, and you are told so.
 
 **Effects** go round what they are for. They can lie in each other, and `control` changes one, or a note, as it sounds:

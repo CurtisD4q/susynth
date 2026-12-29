@@ -78,10 +78,10 @@ func (a *App) screen(p page) *mint.Screen {
 	case pagePlay:
 		s.TopTitle = "code"
 		s.TopInfo = func() string {
-			if a.changeOn() == "now" {
+			if a.changeOn() == "now" || a.changesItself() {
 				return "Alt+Enter run · ^G stop"
 			}
-			return a.w("Alt+Enter run · ^G stop[[ · a change lands on the bar||]]")
+			return "Alt+Enter run · ^G stop · a change lands on the bar"
 		}
 		s.TopWidth = 0.58
 		if a.th.CellW > 2 { // projector themes: give the step display more room

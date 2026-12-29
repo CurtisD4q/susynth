@@ -33,6 +33,12 @@ func HasVoices(r Runner) bool {
 	return ok && v.HasVoices()
 }
 
+// GivesNotes is whether the language of r gives its notes ahead of time (Conduct.Notes).
+func GivesNotes(r Runner) bool {
+	n, ok := r.(interface{ GivesNotes() bool })
+	return ok && n.GivesNotes()
+}
+
 // Runner is a language as the sequencer runs it.
 type Runner interface {
 	// Reader is the language's reader: what a set says is asked of the
