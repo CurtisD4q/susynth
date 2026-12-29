@@ -16,7 +16,7 @@
 #           expression: 'own/|first'), for a quick look. It is no final check
 # KEEP=1    keep the working folder; it is kept after a failure in any case
 # PREVIOUS  the release before, of susynth, the Glicol module and the Sonic Pi
-#           module (default "2.0.3 0.4.2 0.1.1")
+#           module (default "2.0.3 0.5.0 0.1.1")
 # FROM      where the repositories are (default https://github.com/CurtisD4q);
 #           a folder that has copies of them will do
 # SECONDS_OF_EACH   how long each set is rendered (default 8)
@@ -29,16 +29,22 @@
 #     targets release.yml gives, pack.sh, and build.sh;
 #   - in an empty home folder, from those archives alone: install.sh, the
 #     words when there is no language, both modules added, sets checked and
-#     rendered, one of them in Sonic Pi's language, twice, the modules
-#     removed, and susynth uninstalled;
+#     rendered, one of them in Sonic Pi's language, twice, one with a sound
+#     that is left out and one that sends MIDI and OSC, the modules removed, and
+#     susynth uninstalled;
 #   - in another, the release before this one (PREVIOUS) with its modules, all
 #     built from their tags, and sets, a sample and a mix. Then the update as a
 #     person does it: susynth first, which plays with the modules that are
 #     there, and then the modules. Every set has to give the same bytes after
 #     it, but for those that scripts/final-check-sounds.txt names, each with why
 #     it cannot. A set that gives other bytes each time in the release before
-#     too, since it picks at random, only has to play. Then back to the release
-#     before and its modules, where every set gives its old bytes again;
+#     too, since it picks at random, only has to play. The sets in Sonic Pi's
+#     language are tried here too. Then back, in the order that the release notes
+#     give: its modules, and then the release before, where every set gives its
+#     old bytes again;
+#   - in a home of its own, the starter sets that the editor of the release before
+#     gives. After the update the editor brings those up to date that nobody
+#     changed, and leaves one that was;
 #   - in a third, susynth 1.5.2, with sets, a sample, a mix and a setting. Then
 #     the update: everything is moved, and the sets play.
 #
@@ -49,7 +55,7 @@
 # stand-in for curl. It does not run the repositories' own tests (CI does),
 # check who signed an archive, or listen.
 #
-# It needs Linux, git, Go, Node.js 22, jq, GNU tar, about 4 GB of disk, and the
+# It needs Linux, git, Go, Node.js 22, jq, GNU tar, tmux (for the editor), about 4 GB of disk, and the
 # internet to fetch the three repositories, and what the Sonic Pi module is
 # built from (Ruby, and the samples). It takes 20 to 40 minutes.
 set -eu
@@ -77,8 +83,8 @@ fi
 secs=${SECONDS_OF_EACH:-8}
 old=1.5.2
 # shellcheck disable=SC2086 # three words
-set -- "$@" ${PREVIOUS:-2.0.3 0.4.2 0.1.1}
-[ $# = 6 ] || { echo "final-check: PREVIOUS is three versions, for example \"2.0.3 0.4.2 0.1.1\"" >&2; exit 2; }
+set -- "$@" ${PREVIOUS:-2.0.3 0.5.0 0.1.1}
+[ $# = 6 ] || { echo "final-check: PREVIOUS is three versions, for example \"2.0.3 0.5.0 0.1.1\"" >&2; exit 2; }
 was=${4#v} was_glicol=${5#v} was_sonicpi=${6#v}
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/susynth-final-check.XXXXXX")
@@ -337,8 +343,8 @@ effect() {
 	if cmp -s "$work/tmp/dry.wav" "$work/tmp/wet.wav"; then no "the same sound with the effect and without"; fi
 }
 # a set in Sonic Pi's language, with an effect and a sample of the module's
-ruby() {
-	n=$work/new
+ruby() { # ruby HOME
+	n=$1
 	made "$n/.local/share/susynth/modules/sonicpi/module.json"
 	cat >"$n/whole.rb" <<'RB'
 use_bpm 120
@@ -363,6 +369,24 @@ RB
 	if cmp -s "$work/tmp/rb-whole.wav" "$work/tmp/rb-dry.wav"; then no "the same sound with the effect and without"; fi
 	if cmp -s "$work/tmp/rb-whole.wav" "$work/tmp/rb-no-sample.wav"; then no "the same sound with the sample and without"; fi
 	note "checked, the same twice, and its effect and its sample are heard"
+}
+# what a set in Sonic Pi's language is told: of a sound that is left out, which is a
+# warning and no mistake, and of MIDI and OSC, which a render does not send
+ruby_told() { # ruby_told HOME
+	n=$1
+	made "$n/.local/share/susynth/modules/sonicpi/module.json"
+	printf 'live_loop :a do\n  sample :bd_haus\n  play 60\n  sleep 1\nend\n' >"$n/left.rb"
+	person "$n" "$n/.local/bin/susynth" check "$n/left.rb" >"$work/tmp/said" 2>&1 || no "check does not pass a set with a sound that is left out"
+	cat "$work/tmp/said"
+	grep 'left.rb:2: ' "$work/tmp/said" | grep -q 'warning: .*bd_haus' || no "check does not warn of :bd_haus at its line"
+	printf 'use_osc "localhost", 4560\nlive_loop :a do\n  midi 60\n  osc "/a", 1\n  play 60\n  sleep 1\nend\n' >"$n/sends.rb"
+	rm -f "$work/tmp/sends.wav"
+	person "$n" "$n/.local/bin/susynth" render -seconds "$secs" -o "$work/tmp/sends.wav" "$n/sends.rb" >"$work/tmp/said" 2>&1 ||
+		no "a set that sends MIDI and OSC is not rendered"
+	cat "$work/tmp/said"
+	sound "$work/tmp/sends.wav"
+	has "$work/tmp/said" "the MIDI and OSC that the set sends go out only as it is played live"
+	note "a left-out sound is a warning, and a render says that it sends no MIDI and no OSC"
 }
 removes() {
 	n=$work/new
@@ -490,15 +514,14 @@ the_same() {
 	[ $same -gt 0 ] || no "none could be compared"
 	note "$same sets give the same bytes, and $told do not for the reason written down${random:+; at random in $was too, and play:$random}"
 }
-# back to the release before: the new modules may be more than it takes, and
-# its own are put in their place
+# back to the release before, as its notes say: its modules first, while this one is
+# there, for the release before cannot read the new ones; and then that release
 goes_back() {
 	made "$work/tmp/after"
-	does_install "$b" "$was"
-	# the Sonic Pi module first: while the new one is there 2.0.3 cannot read it, and
-	# its susynth modules ends with 1
 	adds "$b" "$work/dist/sonicpi-$was_sonicpi.tar.gz" sonicpi "$was_sonicpi" -replace
 	adds "$b" "$work/dist/glicol-$was_glicol.tar.gz" glicol "$was_glicol" -replace
+	does_install "$b" "$was"
+	person "$b" "$exe" modules || no "susynth $was cannot read a module that is there"
 	(cd "$theirs" && sha256sum --quiet -c "$work/before-files") || no "a set or a sample is not as it was"
 	renders "$b" "$exe" "$theirs/sets" "$work/tmp/back"
 	cd "$work/tmp/before"
@@ -511,13 +534,65 @@ goes_back() {
 	note "$n sets give the bytes they gave"
 }
 
+# the starter sets, which the editor puts into the sets folder as it starts
+
+ed=$work/starters
+# edits UNTIL...: the editor of the home $ed, started in a terminal of its own and ended once
+# the command after it holds
+edits() {
+	command -v tmux >/dev/null || {
+		echo "there is no tmux to start the editor in" >"$work/why"
+		exit 77
+	}
+	(cd "$ed" && person "$ed" TERM=xterm-256color tmux -L "final-check-$$" -f /dev/null new-session -d -x 120 -y 40 \
+		"$ed/.local/bin/susynth -no-recovery -sink none 2>$ed/editor.txt")
+	n=0
+	until "$@"; do
+		n=$((n + 1))
+		if [ $n -gt 120 ]; then
+			person "$ed" tmux -L "final-check-$$" capture-pane -p || :
+			cat "$ed/editor.txt"
+			person "$ed" tmux -L "final-check-$$" kill-server || :
+			no "the editor did not do it in two minutes: $*"
+		fi
+		sleep 1
+	done
+	sleep 1 # it writes them one after another
+	person "$ed" tmux -L "final-check-$$" kill-server
+}
+starters() {
+	does_install "$ed" "$was"
+	adds "$ed" "$work/dist/glicol-$was_glicol.tar.gz" glicol "$was_glicol"
+	sets=$ed/.local/share/susynth/sets
+	edits test -s "$sets/template-techno.glicol"
+	echo '// a line of mine' >>"$sets/template-dnb.glicol"
+	mkdir "$ed/before"
+	cp "$sets"/template-*.glicol "$ed/before/"
+	does_install "$ed"
+	adds "$ed" "$work/dist/glicol-$gv.tar.gz" glicol "$gv" -replace
+	edits renewed "$sets/template-house.glicol"
+	new=
+	for f in "$ed"/before/*; do
+		cmp -s "$f" "$sets/${f##*/}" || new="$new ${f##*/}"
+	done
+	case "$new " in
+	*" template-dnb.glicol "*) no "a starter set that was changed is not as it was left" ;;
+	esac
+	for t in house lofi techno; do
+		renewed "$sets/template-$t.glicol" || no "template-$t, which nobody changed, is not brought up to date"
+		person "$ed" "$ed/.local/bin/susynth" check "$sets/template-$t.glicol"
+	done
+	note "brought up to date:$new; template-dnb, which was changed, is as it was left"
+}
+renewed() { [ -s "$1" ] && ! cmp -s "$ed/before/${1##*/}" "$1"; }
+
 # from 1.5.2, which had Glicol in it, another name, and other folders
 
 u=$work/update
 before=$u/.local/share/susynth-glicol
 after=$u/.local/share/susynth
 old_susynth=$work/old/susynth-glicol
-mkdir -p "$work/new" "$b" "$u"
+mkdir -p "$work/new" "$b" "$u" "$ed"
 
 old_person() {
 	git -C "$su" worktree add -q --detach "$work/$old" "v$old" 2>/dev/null || [ -d "$work/$old" ]
@@ -585,7 +660,8 @@ step "a new person: add the Glicol module" adds "$work/new" "$work/dist/glicol-$
 step "a new person: add the Sonic Pi module" adds "$work/new" "$work/dist/sonicpi-$pv.tar.gz" sonicpi "$pv"
 step "a new person: check and render the examples" plays
 step "a new person: an effect is heard" effect
-step "a new person: a set in Sonic Pi's language" ruby
+step "a new person: a set in Sonic Pi's language" ruby "$work/new"
+step "a new person: what such a set is told" ruby_told "$work/new"
 step "a new person: remove both modules" removes
 step "a new person: uninstall, and the sets stay" uninstalls
 
@@ -598,7 +674,10 @@ step "from $was: update susynth, which plays with the modules that are there" up
 step "from $was: put the new Glicol module in its place" adds "$b" "$work/dist/glicol-$gv.tar.gz" glicol "$gv" -replace
 step "from $was: put the new Sonic Pi module in its place" adds "$b" "$work/dist/sonicpi-$pv.tar.gz" sonicpi "$pv" -replace
 step "from $was: the sets sound the same, or it is written down why not" the_same
-step "back to $was and its modules: every set as it was" goes_back
+step "from $was: a set in Sonic Pi's language" ruby "$b"
+step "from $was: what such a set is told" ruby_told "$b"
+step "back, its modules first and then $was: every set as it was" goes_back
+step "from $was: the starter sets, one of them changed" starters
 
 step "1.5.2, with sets, a sample, a mix and a setting" old_person
 step "from 1.5.2: install, and everything is moved" updates
