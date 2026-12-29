@@ -10,18 +10,26 @@ sound bell = synth bell | a struck metal tone (FM), bright at first and pure aft
 sound noise = synth noise | hiss with no pitch; risers, wind, shakers
 sound voice = voice | one singer, on a vowel
 sound choir = voice choir | four singers a little apart
-sound 808 kick = sample 808bd | deep and round, rings on
-sound club kick = sample clubkick | hard and short
-sound 808 snare = sample 808sd | thin and snappy
-sound snare = sample snare1 | a fuller snare
-sound clap = sample 808clap | an electronic clap
-sound closed hat = sample 808ch | a short tick
-sound open hat = sample 808oh | a long tsss
-sound ride = sample ride | a cymbal that keeps time
-sound crash = sample crash | a cymbal that marks a new section
-sound low tom = sample 808lt | a low electronic tom
-sound high tom = sample 808ht | a high electronic tom
-sound cowbell = sample cb | an electronic cowbell
+
+# drums: a sample of the person's own by the word's name, or the language's own drum for
+# the word, if it has one. Where there is neither, the plan is not made, and says so.
+sound kick = drum kick | the low drum
+sound snare = drum snare | the drum with a rattle, on the backbeat
+sound hat = drum hat | a hi-hat, a short tick
+sound closed hat = drum closed hat | a short tick
+sound open hat = drum open hat | the same, left to ring
+sound clap = drum clap | hands
+sound rim = drum rim | a stick on the drum's edge
+sound ride = drum ride | a cymbal that keeps time
+sound crash = drum crash | a cymbal that marks a new section
+sound tom = drum tom | a drum with a note to it
+sound low tom = drum low tom | a low one
+sound high tom = drum high tom | a high one
+sound cowbell = drum cowbell | a struck bell
+sound shaker = drum shaker | a soft rattle
+sound 808 kick = drum 808 kick | the TR-808's: deep and round, rings on
+sound 808 snare = drum 808 snare | the TR-808's: thin and snappy
+sound club kick = drum club kick | hard and short
 
 # how it begins and ends
 word plucked = attack 2 ms, decay 250 ms | begins at once, gone quickly

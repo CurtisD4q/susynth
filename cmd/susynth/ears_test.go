@@ -68,12 +68,12 @@ func TestTurnsHearWhatThereIs(t *testing.T) {
 	if err != nil || strings.Count(string(p), "part bass\n") != 1 || !strings.Contains(string(p), "  bass rhythm: R _ _ _ _ _ _ _\n") {
 		t.Errorf("the plan: %s", p)
 	}
-	whole, err := listen(set, code, true, false)
+	whole, err := listen(set, code, true, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, near := range []bool{true, false} {
-		h, err := listen(set, code, false, near)
+		h, err := listen(set, code, false, near, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
