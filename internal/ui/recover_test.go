@@ -86,3 +86,31 @@ func TestASetThatWaitsForTheQuestion(t *testing.T) {
 		t.Errorf("with a question: %s", a.status)
 	}
 }
+
+// Work that was taken back and saved is not offered again, however soon it was saved.
+func TestWorkThatWasTakenBackAndSaved(t *testing.T) {
+	t.Setenv("SUSYNTH_DATA", t.TempDir())
+	a := testApp()
+	a.rec = a.recovery(Options{})
+	a.dirty = true
+	c, _ := a.snapshotCode()
+	s, err := a.rec.Store.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(c); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	if _, err := a.restoreCode(c); err != nil {
+		t.Fatal(err)
+	}
+	if a.snapshotCode(); a.tookBack == "" {
+		t.Fatal("the copy is gone before the work is saved")
+	}
+	a.dirty = false
+	a.snapshotCode()
+	if left, _ := a.rec.Store.List(); len(left) != 0 {
+		t.Errorf("it is offered again: %+v", left)
+	}
+}

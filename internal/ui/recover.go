@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 
 	"github.com/CurtisD4q/min-base/recovery"
 	mint "github.com/CurtisD4q/min-kit"
@@ -56,12 +59,31 @@ func (a *App) sayAskedFirst() {
 
 // snapshotCode is the editor's code, and whether it has unsaved changes.
 func (a *App) snapshotCode() (recovery.Copy, bool) {
+	if a.tookBack != "" && !a.dirty { // saved so soon that Mint has kept no copy of its own to take away
+		os.Remove(a.tookBack)
+		a.tookBack = ""
+	}
 	b, _ := json.Marshal(keptCode{Text: a.ed.Text(), Set: a.setName, File: ownPath(a.setFile)})
 	title := "the editor"
 	if a.setName != "" {
 		title = "the set " + a.setName
 	}
 	return recovery.Copy{Kind: codeKind, Title: title, Work: b}, a.dirty
+}
+
+// copyFile is the file of the recovery copy that holds work, "" where there is none.
+func (a *App) copyFile(work []byte) string {
+	if a.rec == nil {
+		return ""
+	}
+	files, _ := filepath.Glob(filepath.Join(a.rec.Store.Dir, "*.json"))
+	for _, file := range files {
+		var c recovery.Copy
+		if b, err := os.ReadFile(file); err == nil && json.Unmarshal(b, &c) == nil && bytes.Equal(c.Work, work) {
+			return file
+		}
+	}
+	return ""
 }
 
 // ownPath is the whole path of a set's file; "" where it has none.
@@ -89,6 +111,7 @@ func (a *App) restoreCode(c recovery.Copy) (*mint.Screen, error) {
 	a.lineSnap = a.ed.Lines()
 	a.lineEdits, a.runEpoch = nil, nil
 	a.setName, a.dirty = k.Set, true
+	a.tookBack = a.copyFile(c.Work)
 	// the copy is of the set it names: a file opened beside it (one named
 	// when the program was started) is not its file
 	switch {

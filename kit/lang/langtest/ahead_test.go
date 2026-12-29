@@ -115,6 +115,23 @@ func TestCheckNotesFindsWhatIsWrong(t *testing.T) {
 		"more than was asked for": {func() *broken {
 			return &broken{until: func(p *rounds.Player, to float64, most int) (lang.Given, error) { return p.Until(to, 0) }}
 		}, "events at most, it gave"},
+		"a note after its effect's end": {func() *broken {
+			over := map[int64]bool{}
+			return &broken{until: func(p *rounds.Player, to float64, most int) (lang.Given, error) {
+				g, err := p.Until(to, most)
+				for i, e := range g.Events {
+					if e.Kind == lang.EventEffectEnd {
+						over[e.ID] = true
+					}
+					if e.Kind == lang.EventNote && e.Into == 0 && len(over) > 0 {
+						for id := range over {
+							g.Events[i].Into = id
+						}
+					}
+				}
+				return g, err
+			}}
+		}, "it plays into an effect that has ended"},
 		"what is over the bound dropped": {func() *broken {
 			return &broken{until: func(p *rounds.Player, to float64, most int) (lang.Given, error) {
 				g, err := p.Until(to, 0)
@@ -199,7 +216,7 @@ func TestCheckNotesFindsWhatIsWrong(t *testing.T) {
 		}, "no answer in 10s"},
 	} {
 		var faults []string
-		for _, s := range Rounds[1:3] {
+		for _, s := range Rounds[1 : len(Rounds)-1] {
 			n := noteCheck{song: s, open: func() (lang.Reader, error) {
 				b := c.make()
 				b.Player = rounds.New()
