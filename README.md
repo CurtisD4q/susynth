@@ -1240,6 +1240,9 @@ next set in the list. It comes in on the next bar.
 3. Lower or filter the old chains as you like, or press `Alt+o` to fade the whole old set out
    over 2 bars. It stops when the fade ends.
 
+A Sonic Pi set can't be mixed in yet, nor another set into one: susynth says so, and what plays goes on.
+`Alt+n` starts it in place of what plays.
+
 ![night-swim mixed in beside harbour-lights: the old set's tracks are marked as such, and the new drums and clap have been brought in while its pad and bass wait, muted](screenshots/mixin.png)
 
 ## Play a Sonic Pi set
@@ -1272,7 +1275,7 @@ end
 * `live_loop :drums do … end` goes round for ever, and has a name. Each is a **track**, with its own fader, meter and steps. What plays outside a loop is the track `main`.
 * `play :e3` is a note: a name, or a number (`play 52`). `sample :bd_tek` is a recording. What follows, as `release: 0.2`, says how.
 * `sleep 1` waits a beat. Without one, everything in a loop sounds at once, and a loop with none at all is stopped.
-* `use_bpm 100` is the tempo. It is 120 if you do not say, as in Sonic Pi since 5.1. Before, it was 60: a set that was written for an older Sonic Pi and names no tempo wants `use_bpm 60` at its top, or it plays twice as fast.
+* `use_bpm 100` is the tempo. It is 120 if you do not say, as in Sonic Pi since 5.1. Before, it was 60: a set that was written for an older Sonic Pi and names no tempo wants `use_bpm 60` at its top, or it plays twice as fast. A line of susynth's own, `# bpm 100`, sets it too, where the code names none.
 
 [Sonic Pi's tutorial](https://sonic-pi.net/tutorial.html) teaches the language from the beginning, and what it teaches plays here but for what is named below. Some of the
 sounds it uses most, such as `:loop_amen` and `:bd_haus`, are among those that are left out: they are silent here. A sample of your own by that name plays instead.
@@ -1359,7 +1362,7 @@ plays an instrument goes by the comments' effects, and not by a `with_fx`.
   Sonic Pi's. [The module's page](https://github.com/CurtisD4q/susynth-sonicpi-module/blob/main/language/README.md#random-numbers) says how.
 * **Each loop has an effect of its own.** Two loops in one `with_fx` go through one each, since each is a track. It sounds the same but for the effects that go by loudness,
   such as `:distortion` and `:compressor`, and the set tells you of those.
-* **Not there yet:** `onset:` plays the whole sample, `stretch_mode:` is silent, and `live_audio` and `use_bpm :midi` do nothing. Each is said.
+* **Not there yet:** a section of a song has no tempo of its own in a `.rb` set (`# chorus tempo 140` does nothing), `onset:` plays the whole sample, `stretch_mode:` is silent, and `live_audio` and `use_bpm :midi` do nothing. Each is said.
 * **An option that is out of its range** (`pan: 2`) ends the loop in Sonic Pi. Here it plays on, and the set tells you, once.
 * **A set is shut in.** It has no files, no network and no programs, so `run_file` does not work. A sample by its path, as `sample "~/loops/break.wav"`, is
   the one named `break` in your samples folder; if there is none it is silent, and that is said.
@@ -2860,7 +2863,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+w` | write the live moves at the end of the set, as `// move` comments |
 | `Alt+j` / `Alt+J` | a song's next / previous section when this one ends (`Alt+}` / `Alt+{`: at the next bar) |
 | `Alt+g` / `Alt+h` | go to a section by name / hold the section playing |
-| `Alt+i` / `Alt+o` | mix in the next set (it starts muted) / fade out the old set |
+| `Alt+i` / `Alt+o` | mix in the next set (it starts muted) / fade out the old set; not for Sonic Pi sets yet |
 | `Alt+n` / `Alt+p` | next / previous set in the set list |
 | `Alt+t` / `Alt+a` | next theme / next audio output |
 | `Alt+O` | give the mouse back to the terminal, for its own select and copy; again takes it back |
