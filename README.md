@@ -13,7 +13,8 @@ git clone https://github.com/CurtisD4q/susynth-glicol-module
 susynth modules add susynth-glicol-module
 ```
 
-The rest of this page is about playing Glicol, with that module added. A **set** is one file
+The rest of this page is about playing Glicol, with that module added, but for [Play a Sonic Pi
+set](#play-a-sonic-pi-set). A **set** is one file
 of Glicol code (`song.glicol`). In this page `^G` means Ctrl+G.
 
 The module brings **Glicol's own engine** (Glicol 0.13.4, the release glicol.org runs, written in Rust), compiled to WebAssembly,
@@ -84,6 +85,7 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 * [Install](#install): [prerequisites](#prerequisites), [build from source](#build-from-source), [add the modules](#add-the-modules), [quick start](#quick-start)
 * [Guide: play live](#guide-play-live): from your first chain to performing a set list, with chords, patterns, slides, the drummer, swing, each note's level, MIDI files, samples and slices, presets, export and packing a song
 * [Ask an AI agent for a song](#ask-an-ai-agent-for-a-song): a prompt to fill in
+* [Play a Sonic Pi set](#play-a-sonic-pi-set): `.rb` files, for who knows Sonic Pi and who does not
 * [Mix](#mix): choosing tracks, [a track's notes as steps](#edit-a-tracks-notes-as-steps), the Mixer, keeping mixes, live moves and automation as code, the Sonic Pi module's effects, send buses, sidechain and ducking, songs in sections, [the panels](#the-panels), the arrangement, delay compensation
 * [Play by hand](#play-by-hand): the MIDI device, what its keys play, recording takes, how soon a key is heard, pads and faders, scripts
 * [Use more than one monitor](#use-more-than-one-monitor): Tracks, the piano roll, the Mixer, the log, the MIDI device or a panel in windows of their own
@@ -1231,6 +1233,130 @@ next set in the list. It comes in on the next bar.
    over 2 bars. It stops when the fade ends.
 
 ![night-swim mixed in beside harbour-lights: the old set's tracks are marked as such, and the new drums and clap have been brought in while its pad and bass wait, muted](screenshots/mixin.png)
+
+## Play a Sonic Pi set
+
+A file that ends in `.rb` is a set in [Sonic Pi](https://sonic-pi.net)'s language: Ruby, with words such as `play`, `sleep` and
+`live_loop`. The [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) reads it and plays it, from its version 0.2.0 on, with
+Sonic Pi's synths, samples and effects. Sonic Pi itself is not needed. Linux only, for now.
+
+**Add the modules.** The Sonic Pi module plays `.rb` sets: [how to add it](#add-the-modules). The editor needs the Glicol module too;
+`check`, `render` and `export` do not.
+
+**A first loop.** Put this in a file called `first.rb`, and open it with `susynth first.rb`:
+
+```ruby
+use_bpm 100
+
+live_loop :drums do
+  sample :bd_tek
+  sleep 1
+end
+
+live_loop :tune do
+  use_synth :tb303
+  play :e3, release: 0.2, cutoff: 90
+  sleep 0.5
+  play :g3, release: 0.2, cutoff: 80
+  sleep 0.5
+end
+```
+
+`Alt+Enter` plays it and `^G` stops it. If you have not met Sonic Pi:
+
+* `live_loop :drums do … end` goes round for ever, and has a name. Each is a **track**, with its own fader, meter and steps.
+* `play :e3` is a note: a name, or a number (`play 52`). `sample :bd_tek` is a recording. What follows, as `release: 0.2`, says how.
+* `sleep 1` waits a beat. Without one, everything in a loop sounds at once, and a loop with none at all is stopped.
+* `use_bpm 100` is the tempo. 60 if you do not say, as in Sonic Pi.
+
+[Sonic Pi's tutorial](https://sonic-pi.net/tutorial.html) teaches the language from the beginning, and what it teaches plays here but for what is named below.
+
+**Change it while it plays.** Edit a line and press `Alt+Enter` again. A loop you changed goes over to its new version at once, at the
+same place in its round, and the others play on. `Alt+e` runs only the loop the cursor is in. If the new version has a mistake, you read why, with
+its line, and the one that worked plays on.
+
+**Effects** go round what they are for. They can lie in each other, and `control` changes one, or a note, as it sounds:
+
+```ruby
+use_bpm 90
+
+with_fx :reverb, room: 0.8, mix: 0.4 do
+  live_loop :pad do
+    with_fx :slicer, phase: 0.25 do
+      s = synth :saw, note: :a2, sustain: 6, release: 2, cutoff: 60
+      control s, cutoff: 100, cutoff_slide: 6
+      sleep 8
+    end
+  end
+
+  live_loop :bells do
+    play scale(:a4, :minor_pentatonic).choose, release: 0.5, amp: 0.6
+    sleep 0.5
+  end
+end
+```
+
+**Your own samples** are played by their file's name. Put `break.wav` in [the samples folder](#9-play-samples), and:
+
+```ruby
+use_bpm 120
+
+live_loop :chopped do
+  sample :break, beat_stretch: 4, slice: rand_i(16), release: 0.05
+  sleep 0.25
+end
+```
+
+`beat_stretch: 4` fits it to four beats, and `slice:` plays one of sixteen pieces of it.
+
+**The desk, in comments.** What this page says of comment lines holds for a `.rb` set too, with `#` for `//` and *loop* for *chain*. They are
+susynth's own, and Sonic Pi passes over them:
+
+```ruby
+use_bpm 100
+
+live_loop :drums do
+  sample :bd_tek
+  sleep 1
+end
+
+live_loop :keys do
+  play_chord chord(:c4, :major7), release: 1.5
+  sleep 2
+end
+
+# drums level 0.9
+# keys through echo phase 0.75 mix 0.3
+# keys ducks under drums 0.5
+# bus hall reverb room 0.9
+# keys sends 0.4 to hall
+# move 16 level drums 0.4 over 8
+# keys plays sfz piano
+```
+
+The last line gives the loop's notes to an [SFZ instrument](#sfz-instruments-without-a-plug-in) (`susynth instruments install piano` fetches it);
+`# keys plays Surge XT` gives them to [a plug-in](#play-instrument-plug-ins). Until it is there, Sonic Pi's own synth plays, and that is said. A loop that
+plays an instrument goes by the comments' effects, and not by a `with_fx`.
+
+**From the shell,** as for any set: `susynth check first.rb` says what is wrong in it, `susynth render -seconds 30 first.rb` makes a WAV, and with
+`-stems` one for each loop.
+
+<!-- MIDI and OSC: one sentence to come with them -->
+
+**What is not as in Sonic Pi**
+
+* **Some sounds are left out,** because no clear licence was found for them: 22 synths, among them `:blade`, `:hoover`, `:tech_saws`, `:kalimba`, `:rhodey` and the
+  `:sc808_` drums, and 11 samples, among them `:bd_haus`, `:loop_amen` and `:loop_breakbeat`. Such a one is silent, nothing plays in its place, and the
+  set tells you, at its line. A file of your own by that name plays instead.
+* **Chance falls otherwise.** `rrand`, `choose` and `shuffle` give the same each time, as in Sonic Pi, but not the same as Sonic Pi: its tables of random numbers name no
+  licence, so the module has its own. If Sonic Pi is installed on this computer, or lies in the folder `sonicpi-tables`, its own tables play, and the notes are
+  Sonic Pi's. [The module's page](https://github.com/CurtisD4q/susynth-sonicpi-module/blob/main/language/README.md#random-numbers) says how.
+* **Each loop has an effect of its own.** Two loops in one `with_fx` go through one each, since each is a track. It sounds the same but for the effects that go by loudness,
+  such as `:distortion` and `:compressor`, and the set tells you of those.
+* **Not there yet:** `onset:` plays the whole sample, `stretch_mode:` is silent, and `live_audio` does nothing. Each is said.
+* **A set is shut in.** It has no files, no network and no programs, so `run_file` and samples by a path do not work.
+
+[The module's page](https://github.com/CurtisD4q/susynth-sonicpi-module/blob/main/language/README.md) has the whole list.
 
 ## Mix
 
