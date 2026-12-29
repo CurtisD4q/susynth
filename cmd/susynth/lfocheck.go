@@ -86,7 +86,7 @@ func (c *lfoChecker) names(code string) []lang.Mistake {
 			looked = err == nil
 		}
 	}
-	effects, bus := modules.EffectNames(engine.EffectNames()), plughost.Ask(language)
+	effects, bus := modules.EffectNames(engine.EffectNames()), plughost.Ask(language, engine.EffectNames())
 	var out []lang.Mistake
 	for _, u := range uses {
 		why := ""

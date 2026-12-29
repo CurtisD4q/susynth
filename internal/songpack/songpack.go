@@ -53,7 +53,7 @@ const (
 type Manifest struct {
 	Version int       `json:"version"`
 	Set     string    `json:"set"` // its file's name, without .glicol where it has that
-	Made    time.Time `json:"made"`
+	Made    time.Time `json:"made,omitzero"`
 	Files   []File    `json:"files"`
 	Needs   Needs     `json:"needs"`
 }
@@ -95,6 +95,8 @@ type Song struct {
 	SamplesDir string
 	Samples    []string
 	Needs      Needs
+	// Undated leaves out when the pack was made.
+	Undated bool
 }
 
 var setName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]{0,60}$`)
@@ -102,6 +104,9 @@ var setName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]{0,60}$`)
 // Write writes the song's pack to file, whole or not at all.
 func Write(file string, s Song) (Manifest, error) {
 	m := Manifest{Version: Version, Made: time.Now().UTC().Truncate(time.Second), Needs: s.Needs}
+	if s.Undated {
+		m.Made = time.Time{}
+	}
 	set := chosen.SetFile(s.Name)
 	// in a pack there is one set, so its other files need not tell it from another
 	m.Set = strings.TrimSuffix(set, chosen.Ending)

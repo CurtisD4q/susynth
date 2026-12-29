@@ -1159,8 +1159,12 @@ or whole steps.
   // album Demos
   ```
 
-* **Pack a song.** `Alt+P` puts the song and what it needs into one file to send or keep,
-  `mytrack.glicolpack`: the set as the editor has it, its state, and the sample files it
+* **Pack a song.** `Alt+P` puts the song and what it needs into a file, twice.
+  `mytrack.to-share.glicolpack` is to give to others: it has the song as it is now, and
+  nothing of what you typed and took back, nor of chains and plug-ins that are
+  gone (but a sound file susynth cannot read goes in as it is). `mytrack.working.glicolpack` is to keep, or to go
+  on with on another computer: it has your undo history too. In each are
+  the set as the editor has it, its state, and the sample files it
   plays from your samples folder (every file of a bank it names, and the address a fetched
   sample came from, so it is not fetched again). `^O` with the pack's path unpacks it: the
   set and its state into the sets folder, the sample files into the samples folder, and
@@ -1916,6 +1920,12 @@ sets all of them.
 
 A preset or a control is set when the code first names it or changes its value: running the
 code again keeps what you turned by hand since.
+
+A plug-in that the code no longer names is kept for a while, so that it goes on as it was when
+its line comes back. The last 8 that went are kept, and older ones are closed, which gives back
+their memory. One whose controls are open, or that you turned by hand since you saved the set,
+is not closed. One that was closed and comes back loads afresh, with the preset and controls
+the code gives it and what was saved with the set.
 
 A VST3 synth's presets include the sounds it keeps inside itself, such as Dexed's cartridge:
 `susynth plugins Dexed` lists them, and `// keys plays vst3:Dexed preset E.PIANO 1`
@@ -2692,7 +2702,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+d` | on a note of a `seq`: how hard it is played and how long it is held |
 | `Alt+z` | the Sounds page, at the presets |
 | `Alt+Z` | save the cursor's chain, with the chains it uses, as a preset of your own |
-| `Alt+P` | pack the song, its state and its sample files into one file (`.glicolpack`); `^O` opens one |
+| `Alt+P` | pack the song, its state and its sample files, to share (`NAME.to-share.glicolpack`) and to go on with (`NAME.working.glicolpack`, with the undo history); `^O` opens either |
 | `Alt+X` | export the sound as FLAC, MP3 or WAV (the music keeps playing) |
 | `Alt+x` | export a MIDI file (the music keeps playing) |
 | `Alt+w` | write the live moves at the end of the set, as `// move` comments |

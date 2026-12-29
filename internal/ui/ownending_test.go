@@ -148,7 +148,7 @@ func TestASetOfAnotherLanguageHasItsOwnEnding(t *testing.T) {
 	// packed, and opened where there is none of it; then where another set
 	// has its name
 	a.loadSet("door.knock")
-	pack := filepath.Join(elsewhere, "door.knock"+songpack.Ext)
+	pack := filepath.Join(elsewhere, "door.knock.to-share"+songpack.Ext)
 	a.packSong(elsewhere)
 	ok("packing it")
 	if p, err := songpack.Open(pack); err != nil || p.Manifest.Set != "door.knock" || p.Manifest.Files[0].Name != "door.knock" || p.Manifest.Files[1].Name != "door.knock.state" {

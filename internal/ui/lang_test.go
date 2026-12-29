@@ -121,7 +121,7 @@ func TestTheHelpPageHasTheLanguagesPart(t *testing.T) {
 	for _, l := range page {
 		fmt.Fprintf(h, "%v\x00%s\x00%s\n", l.head, l.key, l.text)
 	}
-	if got := fmt.Sprintf("%d %x", len(page), h.Sum(nil)); got != "164 5a43bfb768ca3948d0cda0091ba62a293028181f1871888a9e97030f1d052e93" {
+	if got := fmt.Sprintf("%d %x", len(page), h.Sum(nil)); got != "164 7685735b5e59b79dc1b9a7c300257a02eb72cdaf56606ce5c36495bfe1132737" {
 		t.Errorf("Glicol's help page is not what it was: %s", got)
 	}
 	has := func(page []helpLine, text string) bool {
@@ -146,7 +146,7 @@ func TestTheHelpPageHasTheLanguagesPart(t *testing.T) {
 	// part, its name, its comment mark and its files' ending. What is left
 	// of Glicol in them is facts about Glicol, which are not words to
 	// change: the lines named here, and no other.
-	glicols := []string{"the set for glicol.org", "NAME.glicolpack", "/glicol/amp", "/glicol/f/1/0", "Glicol's own engine"}
+	glicols := []string{"the set for glicol.org", "NAME.to-share.glicolpack", "/glicol/amp", "/glicol/f/1/0", "Glicol's own engine"}
 	for _, l := range none {
 		both := l.key + " " + l.text
 		left := false
