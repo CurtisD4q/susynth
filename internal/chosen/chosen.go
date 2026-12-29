@@ -122,7 +122,7 @@ func choose() {
 		}
 		if err != nil && !in {
 			why = err
-			reader, run = none{err}, noRunner{none: none{err}}
+			reader, run = none{err}, noRunner(err)
 			return
 		}
 		if err != nil {

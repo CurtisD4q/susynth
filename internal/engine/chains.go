@@ -11,6 +11,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/CurtisD4q/susynth/internal/synth"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // Glicol makes its sound itself, a block at a time, and does not send
@@ -58,6 +59,8 @@ type ChainNote struct {
 	// Word is what the note sings, for an instrument that has words (the
 	// built-in voice's vowels); "" leaves it to the instrument.
 	Word string
+	// OwnMIDI is Event.OwnMIDI.
+	OwnMIDI bool
 	// Where in the code the note is written, to light it as it plays: the
 	// line (from 1, 0: nowhere known), its characters and what they say,
 	// and the run that gave the code.
@@ -86,6 +89,21 @@ type Played struct {
 type NoteFeed interface {
 	ChainFeed
 	Notes() []ChainNote
+}
+
+// ChainSent is a message a chain sends out of the program, and the frame of the block it goes on.
+type ChainSent struct {
+	Chain string
+	Frame int
+	Event lang.Event
+}
+
+// SentFeed is a ChainFeed whose chains send messages of their own: those of the
+// frames its last Chains call gave. The engine asks straight after Chains, whether that
+// gave a chain or not, on the same thread, with the engine locked.
+type SentFeed interface {
+	ChainFeed
+	Sent() []ChainSent
 }
 
 // InputTaker is a ChainFeed that takes live input: the engine gives it
@@ -165,6 +183,9 @@ func (e *Engine) takeChains(n int, in []float32) (names []string, bufs [][]float
 		notes := nf.Notes()
 		e.playChainNotes(notes)
 		e.noteLevels(names, bufs, notes, n)
+	}
+	if sf, ok := e.chains.(SentFeed); ok {
+		e.sendOut(sf.Sent())
 	}
 	// notes played by hand: on the chains that are heard, from this block
 	if len(e.byHand) > 0 {
@@ -311,6 +332,47 @@ func chainStep(cn ChainNote) (byte, string) {
 	return "ccdeeffggabb"[((n%12)+12)%12], strconv.Itoa(n)
 }
 
+// sentKey is a MIDI note that a chain sent, or did not get to send.
+type sentKey struct {
+	chain        string
+	channel, key int
+}
+
+// sendOut gives the outputs what the chains send, at the moment that what sounds then is
+// heard. A chain that is muted, or left out of a song's section, sends nothing but the
+// ends of the notes that it had sent; and the end of a note that it did not send for that is
+// not sent later either: another chain may play that key. e.mu is held.
+func (e *Engine) sendOut(sent []ChainSent) {
+	for _, s := range sent {
+		at := e.wallAt(e.samples + int64(s.Frame))
+		if len(e.outputs) == 0 || at.IsZero() {
+			return
+		}
+		still := false
+		if slices.Contains(e.chainNames, s.Chain) {
+			on := e.samples + int64(s.Frame)
+			still = !audible(e.track(s.Chain), e.anySolo()) || e.gatedAt(s.Chain, on+OnTheLine) && e.gatedAt(s.Chain, on+noteEarly)
+		}
+		if ch, key, ok := s.Event.NoteOn(); ok {
+			if e.sentNotes == nil {
+				e.sentNotes = map[sentKey]bool{}
+			}
+			e.sentNotes[sentKey{s.Chain, ch, key}] = !still
+		} else if ch, key, ok := s.Event.NoteOff(); ok {
+			k := sentKey{s.Chain, ch, key}
+			sent, known := e.sentNotes[k]
+			delete(e.sentNotes, k)
+			if known {
+				still = !sent
+			}
+		}
+		if still {
+			continue
+		}
+		e.emit(Event{Kind: KindSent, At: at, BPM: e.bpm, Sent: s.Event})
+	}
+}
+
 // emitChainNote sends a chain's note to the outputs. e.mu is held.
 func (e *Engine) emitChainNote(cn ChainNote, spb float64) {
 	if len(e.outputs) == 0 {
@@ -325,7 +387,7 @@ func (e *Engine) emitChainNote(cn ChainNote, spb float64) {
 	if !audible(t, e.anySolo()) {
 		return
 	}
-	ev := Event{Kind: KindNote, At: at, Track: t.id, BPM: e.bpm, Params: synth.Params{Gain: 1, Speed: 1}}
+	ev := Event{Kind: KindNote, At: at, Track: t.id, BPM: e.bpm, Params: synth.Params{Gain: 1, Speed: 1}, OwnMIDI: cn.OwnMIDI}
 	if cn.Level > 0 {
 		ev.Params.Gain = min(cn.Level, 1)
 	}
