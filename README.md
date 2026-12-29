@@ -244,7 +244,8 @@ language in it.
 
 | To play | Add | Without it |
 |---|---|---|
-| any set at all (`song.glicol`) | the [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module) | `susynth has no language yet, so it cannot play a set`, and what to type; the editor does not open |
+| a Glicol set (`song.glicol`) | the [Glicol module](https://github.com/CurtisD4q/susynth-glicol-module) | with no language added: `susynth has no language yet, so it cannot play a set`, and what to type for each |
+| a Sonic Pi set (`song.rb`) | the [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module), 0.2.0 or later | the same |
 | a set with an effect in a comment line, `// keys through reverb`, or a bus on one (a bus is one effect that several chains share) | the [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) | `reverb is not found: it is an effect the sonicpi module brings, and that module is not added` |
 
 A set that asks for an effect is not played at all until the Sonic Pi module is there: it would
@@ -305,7 +306,7 @@ susynth modules check sonicpi    # its 40 effects, by name
 ```
 
 After `add`, the folders you cloned can be deleted. `susynth modules remove NAME` takes a
-module away; take `glicol` away and susynth plays nothing until it is added again.
+module away. The editor opens with either language, and plays the sets of those that are there.
 `susynth check` and `susynth render` both refuse a set whose
 module is missing, and name the module to add.
 

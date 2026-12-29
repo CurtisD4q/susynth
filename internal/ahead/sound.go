@@ -58,6 +58,12 @@ type Keeper interface {
 	Ready(names []string, wait time.Duration)
 }
 
+// FileMaker is a Source that is told whether its sound is made for a file, before a set is run: it
+// then has all that a note needs before the note is due, and takes the time for it.
+type FileMaker interface {
+	ForAFile(file bool)
+}
+
 // silentSaid is how many blocks of the voices' sound are missed before that is
 // said: a set that starts, or changes, may miss a few.
 const silentSaid = 10
@@ -266,7 +272,11 @@ func (p *Player) sound(blk *lang.Block, from int64, frames int, wait time.Durati
 	defer p.mu.Unlock()
 	p.counts.Silent++
 	if p.unheard > 0 && !p.closed { // a file is not to have a hole in it that nobody is told of
-		p.broke = fmt.Errorf("the voices did not answer, %.1f seconds into the set", float64(p.clock-int64(frames))/p.rate)
+		why := "the voices did not answer"
+		if s, ok := p.src.(interface{ Stopped() string }); ok && s.Stopped() != "" {
+			why = "the voices stopped: " + s.Stopped()
+		}
+		p.broke = fmt.Errorf("%s, %.1f seconds into the set", why, float64(p.clock-int64(frames))/p.rate)
 		return p.broke
 	}
 	return nil

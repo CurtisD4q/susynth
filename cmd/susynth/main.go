@@ -220,7 +220,7 @@ func main() {
 	}
 	args := os.Args[1:]
 	tidyModules(stderr) // before anything looks for a module
-	if why := chosen.Why(); why != nil && needsLanguage(args) && !anothers(args) {
+	if why := chosen.Why(); why != nil && needsLanguage(args) && !anothers(args) && !ofNone(args) && !(opensEditor(args) && chosen.Else() != nil) {
 		fmt.Fprint(stderr, noLanguage(why))
 		os.Exit(1)
 	}
@@ -495,8 +495,10 @@ func check(args []string) int {
 	var sets []string
 	for _, a := range args {
 		if st, err := os.Stat(a); err == nil && st.IsDir() {
-			for _, name := range chosen.SetsIn(a) {
-				sets = append(sets, filepath.Join(a, name))
+			in, not := chosen.ToCheck(a)
+			sets = append(sets, in...)
+			for _, file := range not {
+				fmt.Fprintf(stderr, "%s: note: not checked: %v\n", file, chosen.NotHere(file))
 			}
 			continue
 		}

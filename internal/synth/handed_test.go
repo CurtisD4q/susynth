@@ -23,6 +23,13 @@ func TestASampleIsReadAsItsFileIs(t *testing.T) {
 	if got := SampleBytes("mine"); got != 3000*8 {
 		t.Errorf("it is %d bytes", got)
 	}
+	writeWAV(t, filepath.Join(dir, "one.wav"), 48000, 1, 3000, tone(0.25))
+	if _, n, err := LoadSamples(dir); n != 2 || err != nil {
+		t.Fatal(n, err)
+	}
+	if got := SampleBytes("one"); got != 3000*4 { // it has one side
+		t.Errorf("one with a side alone is %d bytes", got)
+	}
 	if got := SampleLengths([]string{"mine", "nosuch"}); math.Abs(got[0]-3000./22050) > 1e-9 || got[1] != 0 {
 		t.Errorf("they last %v", got)
 	}
