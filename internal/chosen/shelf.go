@@ -231,6 +231,11 @@ func (l *Language) load() {
 // answers is how long a language that plays has to answer a question.
 const answers = 2 * time.Second
 
+// lasts is how long a copy of it that plays is let go on with a question. It is
+// longer than answers, so that it is always the player that has waited in vain, and
+// says so: with the two alike either could come first, each with its own words.
+const lasts = answers + time.Second
+
 // beside has the language be the one m runs in its helper: one copy of it reads
 // for the editor, and one more is opened for each set that plays. Its notes are
 // played by the module's voices, where it says it has them, and the program's
@@ -254,7 +259,7 @@ func (l *Language) beside(m modules.Module) error {
 		o.Sound = l.voices.Open
 	}
 	l.run = ahead.Runner(l.reader, func() (lang.NotePlayer, io.Closer, error) {
-		r, err := modhost.OpenBeside(m, h, modhost.Options{CacheDir: paths.CacheDir(), Start: Start, Answer: answers, Once: true})
+		r, err := modhost.OpenBeside(m, h, modhost.Options{CacheDir: paths.CacheDir(), Start: Start, Answer: lasts, Once: true})
 		if err != nil {
 			return nil, nil, err
 		}
