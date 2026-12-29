@@ -30,6 +30,7 @@ func Runner(reader lang.Reader, open Open, o Options) runner.Runner {
 		Conductor: runner.Plain{Version: reader.Describe().Version},
 		Engine:    Engine(open, o),
 		Voices:    o.Sound != nil,
+		Notes:     true,
 		Refused: func(err error) (line, col int, text string, ok bool) {
 			var r *Refused
 			if !errors.As(err, &r) {

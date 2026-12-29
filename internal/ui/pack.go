@@ -15,7 +15,6 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
-	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
 	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/songpack"
@@ -158,10 +157,11 @@ type shared struct {
 }
 
 // written is a set's text as its JavaScript writes it, which may put names
-// together; lost is what was said of a script that could not be run.
+// together; lost is what was said of a script that could not be run, or that it is
+// still at work: the screen waits for it no longer than for a pack.
 func (a *App) written(text string) (out, lost string) {
-	if run := a.tongue().run; run != nil {
-		return live.Scripted(run, text)
+	if in := a.tongue(); in.run != nil {
+		return a.scripted(in, text, packPatience)
 	}
 	return text, ""
 }

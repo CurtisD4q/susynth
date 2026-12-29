@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -372,6 +374,56 @@ func TestAFileNamesTheSamplesThereIsNoRoomFor(t *testing.T) {
 		const why = " is silent where there is no room for it: the samples that sound then take all the room there is for them, 256 MB"
 		if want := []string{"5 the sample e" + why, "6 the sample f" + why}; !slices.Equal(got, want) {
 			t.Errorf("render %d: it is said %q", n, got)
+		}
+	}
+}
+
+// A sample takes room for as long as it sounds, and not for as long as it is: by what a note says of the piece it plays, and
+// where it says nothing that is known here, by when it is silent.
+func TestAFileHasPiecesOfLongSamples(t *testing.T) {
+	d := &drawer{level: map[string]float32{}, long: 61 << 20 / 4}
+	names := []string{"a", "b", "c", "d", "e", "f", "g"}
+	for _, n := range names {
+		d.level[n] = 0.1
+	}
+	for what, options := range map[string][]lang.Option{
+		"a piece":      {{Name: "start", Value: 0.5}, {Name: "finish", Value: 0.502}},
+		"its envelope": {{Name: "sustain", Value: 0.1}, {Name: "release", Value: 0.2}},
+		"its silence":  {{Name: "frames", Value: 9600}},
+	} {
+		var notes []lang.Event
+		for i, name := range names {
+			ev := strike(name[:1], name, float64(i))
+			ev.Options = options
+			notes = append(notes, ev)
+		}
+		h, _ := ownHost(t, d)
+		for _, part := range []string{"e", "g"} { // four fit: these are the first that did not, and the last
+			peaks, said := forAFile(t, h, names, notes, 8, part)
+			at := 100*slices.Index(names, part) + 5
+			if len(said) > 0 || peaks[at] < 0.09 {
+				t.Errorf("%s: %s is at %v, and it is said %+v", what, part, peaks[at], said)
+			}
+		}
+		h.Close()
+	}
+}
+
+func TestHowLongAPieceSounds(t *testing.T) {
+	for want, options := range map[float64]string{160: "", 80: "finish 0.5", 320: "rate 0.5", 40: "start 0.75 rate -1", 16: "start 0.3 finish 0.1 rate 2", 3: "attack 1 release 1 sustain 1", 159: "sustain 159", 161: "",
+		20: "finish 7 start -3 rate 8"} {
+		var all []lang.Option
+		f := strings.Fields(options)
+		for i := 0; i+1 < len(f); i += 2 {
+			v, _ := strconv.ParseFloat(f[i+1], 64)
+			all = append(all, lang.Option{Name: f[i], Value: v})
+		}
+		lasts := 160.0
+		if want == 161 {
+			lasts = 161
+		}
+		if got := piece(all, lasts); math.Abs(got-want) > 1e-9 {
+			t.Errorf("%q: %v s, want %v", options, got, want)
 		}
 	}
 }

@@ -2,6 +2,7 @@ package chosen
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -41,7 +42,8 @@ type Language struct {
 	Main       bool     // it is what Reader and Runner give
 
 	mod    modules.Module
-	once   sync.Once
+	mu     sync.Mutex // held as it is loaded
+	done   bool       // it has been
 	reader lang.Reader
 	run    runner.Runner
 	loaded atomic.Bool     // load is done, well or not
@@ -63,7 +65,7 @@ var shelved []*Language // Shelve's
 // until the function it gives is called: for tests.
 func Shelve(name string, endings []string, r runner.Runner) (off func()) {
 	l := &Language{Name: name, Extensions: endings, reader: r.Reader(), run: r}
-	l.once.Do(func() {})
+	l.done = true
 	l.asked.Store(true)
 	l.loaded.Store(true)
 	shelfMu.Lock()
@@ -224,14 +226,18 @@ func (l *Language) load() {
 		l.reader = l.run.Reader()
 		return
 	}
-	l.cannot = fmt.Errorf("the %s module has no engine: its sets can be read, and not played", l.Name)
-	r, err := modhost.Open(context.Background(), m, modhost.Options{CacheDir: paths.CacheDir(), Start: Start, Checked: true})
+	open := func(o modhost.Options) (*modhost.Reader, error) {
+		o.CacheDir, o.Start, o.Checked = paths.CacheDir(), Start, true
+		return modhost.Open(context.Background(), m, o)
+	}
+	r, err := open(modhost.Options{})
 	if err != nil {
 		fail(err)
 		return
 	}
 	l.reader = r.Lang()
 	watching(m, "reader")
+	l.play(r, nil, open)
 }
 
 // answers is how long a language that plays has to answer a question.
@@ -255,17 +261,28 @@ func (l *Language) beside(m modules.Module) error {
 	}
 	l.host, l.reader = h, r.Lang()
 	watching(m, modules.HelperRole(runtime.GOOS, runtime.GOARCH))
-	if _, err := modhost.Notes(r); err != nil {
-		l.cannot = fmt.Errorf("%w: its sets can be read, and not played", err)
-		return nil
-	}
-	o := ahead.Options{Limit: answers, Samples: synth.SampleNames, Lengths: synth.SampleLengths}
+	var sound func(lang.Options) (ahead.Source, error)
 	if m.Voices { // in one more helper, which is started when a set first plays
 		l.voices = voicehost.Of(m, note)
-		o.Sound = l.voices.Open
+		sound = l.voices.Open
+	}
+	l.play(r, sound, func(o modhost.Options) (*modhost.Reader, error) {
+		o.CacheDir, o.Start = paths.CacheDir(), Start
+		return modhost.OpenBeside(m, h, o)
+	})
+	return nil
+}
+
+// play has the language's sets be played by the notes it gives, if r, which reads for the
+// editor, says that it gives any: open opens one more copy of it for each set that plays, in the
+// sandbox or the module's helper. sound opens the module's voices; nil: susynth's own play them.
+func (l *Language) play(r *modhost.Reader, sound func(lang.Options) (ahead.Source, error), open func(modhost.Options) (*modhost.Reader, error)) {
+	if _, err := modhost.Notes(r); err != nil {
+		l.cannot = fmt.Errorf("%w: its sets can be read, and not played", err)
+		return
 	}
 	l.run = ahead.Runner(l.reader, func() (lang.NotePlayer, io.Closer, error) {
-		r, err := modhost.OpenBeside(m, h, modhost.Options{CacheDir: paths.CacheDir(), Start: Start, Answer: lasts, Once: true})
+		r, err := open(modhost.Options{Answer: lasts, Once: true})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -275,8 +292,7 @@ func (l *Language) beside(m modules.Module) error {
 			return nil, nil, err
 		}
 		return np, r, nil
-	}, o)
-	return nil
+	}, ahead.Options{Limit: answers, Samples: synth.SampleNames, Lengths: synth.SampleLengths, Sound: sound})
 }
 
 // Loaded says whether Reader answers at once. The first time it may take
@@ -316,16 +332,31 @@ func Compile(m modules.Module) error {
 
 // Reader is the language's reader, with every ability it answers.
 func (l *Language) Reader() (lang.Reader, error) {
-	l.once.Do(l.load)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.once()
 	l.asked.Store(l.why == nil)
-	l.loaded.Store(true)
+	l.loaded.Store(l.done)
 	return l.reader, l.why
+}
+
+// once loads it, if it has not been. One that was only too slow, on a computer with much
+// else to do, is loaded again the next time it is asked for. mu is held.
+func (l *Language) once() {
+	if l.done {
+		return
+	}
+	l.why, l.cannot = nil, nil
+	l.load()
+	l.done = !errors.Is(l.why, modhost.ErrSlow)
 }
 
 // Runner is the language as the sequencer runs it; an error for one that
 // can only be read.
 func (l *Language) Runner() (runner.Runner, error) {
-	l.once.Do(l.load)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.once()
 	if l.why != nil {
 		return nil, l.why
 	}

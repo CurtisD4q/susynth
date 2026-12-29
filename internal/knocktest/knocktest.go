@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/CurtisD4q/susynth/internal/modules"
@@ -62,15 +63,27 @@ func manifest(t *testing.T, dir, says string) {
 	}
 }
 
-// outside builds the program main, a file of susynth's, in a Go module outside
-// it, as the file out of a new folder called name.
+// Built builds the program in a folder of susynth's (its .go files), in a Go module
+// outside it, as the file out of a new folder called name.
+func Built(t *testing.T, name, folder, out string, env []string, flags ...string) string {
+	t.Helper()
+	return outside(t, name, folder, out, env, flags...)
+}
+
+// Root is susynth's own folder.
+func Root() string {
+	_, here, _, _ := runtime.Caller(0)
+	return filepath.Dir(filepath.Dir(filepath.Dir(here)))
+}
+
+// outside builds the program main, a file of susynth's or a folder of them, in a Go
+// module outside it, as the file out of a new folder called name.
 func outside(t *testing.T, name, main, out string, env []string, flags ...string) string {
 	t.Helper()
-	_, here, _, _ := runtime.Caller(0)
-	root := filepath.Dir(filepath.Dir(filepath.Dir(here)))
-	src, err := os.ReadFile(filepath.Join(root, main))
-	if err != nil {
-		t.Fatal(err)
+	root := Root()
+	from := []string{filepath.Join(root, main)}
+	if !strings.HasSuffix(main, ".go") {
+		from, _ = filepath.Glob(filepath.Join(root, main, "*.go"))
 	}
 	theirs := filepath.Join(t.TempDir(), name+"-language")
 	dir := filepath.Join(t.TempDir(), name)
@@ -78,14 +91,18 @@ func outside(t *testing.T, name, main, out string, env []string, flags ...string
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for file, b := range map[string][]byte{
-		filepath.Join(theirs, "main.go"): src,
-		filepath.Join(theirs, "go.mod"):  []byte(gomod),
-	} {
-		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+	if err := os.MkdirAll(theirs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(theirs, "go.mod"), []byte(gomod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range from {
+		b, err := os.ReadFile(file)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(file, b, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(theirs, filepath.Base(file)), b, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}

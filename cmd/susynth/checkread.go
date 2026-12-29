@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/CurtisD4q/susynth/internal/paths"
 )
@@ -17,7 +19,7 @@ func checkRead(set string, why error) checkedSet {
 		b, why = paths.ReadSet(paths.Expand(set))
 	}
 	if why != nil {
-		c.Problems = append(c.Problems, checkProblem{0, "error", why.Error()})
+		c.Problems = append(c.Problems, checkProblem{0, "error", notNamed(set, why)})
 		return c
 	}
 	code := string(b)
@@ -38,6 +40,18 @@ func checkRead(set string, why error) checkedSet {
 		c.Chains = songOf(code).HeardParts()
 	}
 	return c
+}
+
+// notNamed is why a set is not read, for who is told of which set it is said already.
+func notNamed(set string, why error) string {
+	name, text := filepath.Base(set), why.Error()
+	if rest, ok := strings.CutPrefix(text, name+": "); ok {
+		return rest
+	}
+	if rest, ok := strings.CutPrefix(text, name+" is a "); ok {
+		return "it is a " + rest
+	}
+	return text
 }
 
 // sayRead says what checkRead found; many: other sets are checked too.
