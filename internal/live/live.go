@@ -1678,14 +1678,14 @@ func CollectAt(l runner.Runner, eng *engine.Engine, cacheDir string, bpm float64
 	s := NewIn(l, eng, cacheDir)
 	eng.SetBPM(bpm)
 	heard := s.in().heardIn(code, bpm)
-	notes, err := renderNotes(s, code, seconds, func([]float32) error { return nil }, func(at int64, ns []engine.ChainNote) {
+	notes, err := renderNotes(s, code, seconds, func([]float32) error { return nil }, Before(seconds, func(at int64, ns []engine.ChainNote) {
 		for _, n := range ns {
 			if !heard(n.Chain, at+int64(n.Frame)) {
 				continue
 			}
 			played = append(played, engine.Played{Chain: n.Chain, At: at + int64(n.Frame), Note: n.Note, Voice: n.Voice, Length: n.Length, Level: n.Level, Drum: n.Drum})
 		}
-	})
+	}))
 	return played, s.in().heardOf(code), notes, err
 }
 
@@ -1747,13 +1747,11 @@ func RenderNotesWith(plays lang.Engine, eng *engine.Engine, cacheDir, code strin
 	return renderNotes(NewWith(eng, cacheDir, plays), code, seconds, write, record)
 }
 
-// before gives record the notes that begin before a sample, and not one on it: a set is made
-// a little further than it is asked for, for the limiter to look ahead, and a note that begins as
-// the time is over is the next bar's. nil: nil.
-func before(end int64, record func(int64, []engine.ChainNote)) func(int64, []engine.ChainNote) {
-	if record == nil {
-		return nil
-	}
+// Before is record (RenderNotes') for the notes that begin before so many seconds, and not one on
+// their end: a set is made a little further than it is asked for, for the limiter to look ahead, and
+// a note that begins as the time is over is the next bar's.
+func Before(seconds float64, record func(int64, []engine.ChainNote)) func(int64, []engine.ChainNote) {
+	end := int64(math.Round(seconds * engine.SampleRate))
 	return func(at int64, ns []engine.ChainNote) {
 		over := func(n engine.ChainNote) bool { return at+int64(n.Frame)+engine.OnTheLine >= end }
 		if slices.ContainsFunc(ns, over) {
@@ -1769,7 +1767,7 @@ func renderNotes(s *Seq, code string, seconds float64, write func([]float32) err
 	eng := s.Eng
 	defer s.Close()
 	s.fetchWaits = true
-	s.feed.record, s.feed.whole = before(int64(math.Round(seconds*engine.SampleRate)), record), true
+	s.feed.record, s.feed.whole = record, true
 	eng.SetSFZWait(true) // a render waits for an SFZ instrument's samples
 	defer eng.SetSFZWait(false)
 	<-s.ready
