@@ -80,20 +80,24 @@ answer.reading.tempo float64
 answer.wire int, omitempty
 effects: name.mix float64
 effects: name.name string
+effects: names, or a list of those in it.effects slice
+effects: names, or a list of those in it.effects[].mix float64
+effects: names, or a list of those in it.effects[].name string
 question.ask string
 question.code string, omitempty
 question.effects slice, omitempty
 question.interface int, omitempty
+question.knows slice, omitempty
 question.part string, omitempty
 question.play ptr, omitempty
 question.play.at float64, omitempty
 question.play.came ptr, omitempty
-question.play.came.at float64, omitempty
+question.play.came.at float64
 question.play.came.channel int, omitempty
 question.play.came.kind string
-question.play.came.level float64, omitempty
+question.play.came.level float64
 question.play.came.name string, omitempty
-question.play.came.number int, omitempty
+question.play.came.number int
 question.play.came.values slice, omitempty
 question.play.came.values[].number float64, omitempty
 question.play.came.values[].text string, omitempty

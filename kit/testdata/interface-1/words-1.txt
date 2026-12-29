@@ -1,6 +1,7 @@
 an effect's memory: 98368 bytes, 4096 frames
 effects greet: hello susynth-fx 1
 environment SUSYNTH_INTERFACE
+environment SUSYNTH_KNOWS, words with a space between
 interface 1
 lang CameControl "control"
 lang CameCue "cue"

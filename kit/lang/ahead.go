@@ -1,5 +1,10 @@
 package lang
 
+import (
+	"encoding/json"
+	"slices"
+)
+
 // NotePlayer is a language that gives notes, and gives them ahead of time:
 // it is a Reader's ability (As), where an Engine's Player makes sound on
 // the thread that renders. The program keeps the time and sounds the
@@ -159,13 +164,27 @@ type Event struct {
 	Values []Value `json:"values,omitempty"` // the arguments of an OSC message
 }
 
+// MarshalJSON writes a note that strikes no drum with its Pitch, though that is 0: it
+// is the lowest key of MIDI's, and what is not written has not been said.
+func (e Event) MarshalJSON() ([]byte, error) {
+	type event Event
+	if e.Kind != EventNote || e.Drum != "" || e.Pitch != 0 {
+		return json.Marshal(event(e))
+	}
+	return json.Marshal(struct {
+		event
+		Pitch float64 `json:"pitch"`
+	}{event: event(e)})
+}
+
 // Option is what the code gives a note by name: a number (cutoff 80), or a text
 // (vowel a). Who does not know its Type leaves the option out, and does not read
 // it as a number.
 type Option struct {
 	Name  string  `json:"name"`
 	Value float64 `json:"value"`
-	// Type is "" for a number, which is Value, and OptionText for a text, Text.
+	// Type is "" for a number, which is Value, and OptionText for a text, Text. As
+	// with a cue's Value, one with a Text and no Type is a text too.
 	Type string `json:"type,omitempty"`
 	Text string `json:"text,omitempty"`
 }
@@ -174,7 +193,7 @@ type Option struct {
 const OptionText = "text"
 
 // Number is the option's number, and whether it is one.
-func (o Option) Number() (float64, bool) { return o.Value, o.Type == "" }
+func (o Option) Number() (float64, bool) { return o.Value, o.Type == "" && o.Text == "" }
 
 // The kinds of thing that Came in.
 const (
@@ -186,7 +205,7 @@ const (
 // Came is something that came in from outside, at a time. A language
 // leaves alone what it has no use for, and a kind it does not know.
 type Came struct {
-	At   float64 `json:"at,omitempty"`
+	At   float64 `json:"at"`
 	Kind string  `json:"kind"`
 	// Name is what a cue is called, or the device a key or a knob is on.
 	Name string `json:"name,omitempty"`
@@ -195,20 +214,27 @@ type Came struct {
 	// Channel, from 1, and Number are a key's or a knob's: the MIDI note or
 	// the controller. Level is how hard the key was struck, from above 0 to
 	// 1 (0: it was let go), or where the knob is, from 0 to 1.
+	// Both cross though they are 0, which each can be.
 	Channel int     `json:"channel,omitempty"`
-	Number  int     `json:"number,omitempty"`
-	Level   float64 `json:"level,omitempty"`
+	Number  int     `json:"number"`
+	Level   float64 `json:"level"`
 }
 
-// Value is a number, or a text where Text is not "", but where Type says what it is.
+// Value is a number, or a text where Text is not "", but where Type says what it is: as
+// an Option is.
 type Value struct {
 	Number float64 `json:"number,omitempty"`
 	Text   string  `json:"text,omitempty"`
 	Type   string  `json:"type,omitempty"` // "", or one of these
 }
 
-// The Types of a Value. A program that does not know the Type of one leaves out the whole
-// event, and never reads it as a number.
+// Known reports whether its Type is one of those here.
+func (v Value) Known() bool {
+	return slices.Contains([]string{"", ValueInt, ValueText, ValueTrue, ValueFalse}, v.Type)
+}
+
+// The Types of a Value. Who does not know the Type of one leaves out the whole event, or
+// the whole cue that came in, and never reads it as a number.
 const (
 	ValueInt   = "int"   // Number, which is whole
 	ValueText  = "text"  // Text, though it may be ""

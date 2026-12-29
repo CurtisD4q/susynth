@@ -18,6 +18,7 @@ package modwire
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/score"
@@ -39,6 +40,19 @@ const Interface = 1
 
 // InterfaceEnv is where a module's helper finds susynth's Interface.
 const InterfaceEnv = "SUSYNTH_INTERFACE"
+
+// KnowsEnv is where it finds what susynth knows beyond that (Knows), with a space
+// between the words.
+const KnowsEnv = "SUSYNTH_KNOWS"
+
+// knows are the words for what was added to Interface since it was given out. There is
+// none yet. One is written here with what it is a word for, and is never taken out.
+var knows []string
+
+// Knows are the words for what this susynth knows that was added to its Interface: a
+// module that cannot do without one says so in its module.json ("needs-also"), and one
+// that can does without where the word is not there.
+func Knows() []string { return slices.Clone(knows) }
 
 // The questions.
 const (
@@ -131,6 +145,8 @@ type Question struct {
 	Ask string `json:"ask"`
 	// Interface is susynth's (describe). 0: one from before it was said.
 	Interface int `json:"interface,omitempty"`
+	// Knows is what it knows beyond that (describe): Knows. None: nothing.
+	Knows []string `json:"knows,omitempty"`
 	// Effects are the effects the program has to name, its own and those
 	// its modules bring, where it has said (songmodel.EffectNames): a
 	// reader that tells an effect from a plug-in by its name reads with
@@ -240,7 +256,7 @@ func Reply(r lang.Reader, q []byte) (out []byte) {
 	switch {
 	case ask.Ask == AskDescribe:
 		if t, ok := lang.As[lang.AskedBy](r); ok {
-			t.AskedBy(max(ask.Interface, 1))
+			t.AskedBy(max(ask.Interface, 1), ask.Knows)
 		}
 		d := r.Describe()
 		a.Wire, a.Interface, a.Description = Wire, Interface, &d

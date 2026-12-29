@@ -1,6 +1,7 @@
 package chosen
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/knocktest"
+	"github.com/CurtisD4q/susynth/internal/modhost"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/kit/lang"
@@ -146,6 +148,29 @@ func TestALanguageInAHelperIsOnTheShelf(t *testing.T) {
 	}
 	if got := r.Read(set + "\n"); len(got.Parts) != 1 {
 		t.Errorf("read when its module is gone: %+v", got)
+	}
+}
+
+// A language that was not ready in time is not lost: it is loaded when it is next asked for.
+func TestALanguageThatIsSlowIsTriedAgain(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv(Env, "")
+	t.Setenv("SUSYNTH_DATA", data)
+	t.Setenv("SUSYNTH_CACHE", filepath.Join(data, "cache"))
+	if _, err := modules.Add(modules.Dir(), knocktest.Module(t), false); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { Start = 0 }()
+	for file, start := range map[string]time.Duration{"a.knock": time.Millisecond} {
+		l := For(file)
+		Start = start
+		if _, err := l.Reader(); !errors.Is(err, modhost.ErrSlow) || !strings.Contains(err.Error(), "it is tried again the next time") || l.Loaded() {
+			t.Errorf("%s, with no time for it: %v", file, err)
+		}
+		Start = 0
+		if r, err := l.Reader(); err != nil || r.Describe().Name != l.Name || !l.Loaded() {
+			t.Errorf("%s, the next time: %v", file, err)
+		}
 	}
 }
 

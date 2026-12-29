@@ -47,8 +47,9 @@ type Host struct {
 	closed bool
 }
 
-// greets is how long a helper has to greet.
-const greets = 10 * time.Second
+// greets is how long a helper has to greet: far more than it needs, as it may be read
+// from a slow disk, or started beside much else.
+const greets = time.Minute
 
 // New is the host of a helper, which is not started yet.
 func New(cfg Config) *Host { return &Host{cfg: cfg, turn: make(chan struct{}, 1)} }
@@ -124,7 +125,7 @@ func (h *Host) start() (*langhelp.Line, error) {
 		return nil, err
 	}
 	cmd := exec.Command(path, langhelp.Arg)
-	cmd.Env = append(run.BaseEnv(), modwire.InterfaceEnv+"="+strconv.Itoa(modwire.Interface))
+	cmd.Env = append(run.BaseEnv(), modwire.InterfaceEnv+"="+strconv.Itoa(modwire.Interface), modwire.KnowsEnv+"="+strings.Join(modwire.Knows(), " "))
 	last := &tail{}
 	cmd.Stderr = last
 	cmd.WaitDelay = 2 * time.Second // should another program hold its output open

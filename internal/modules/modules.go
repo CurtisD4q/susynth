@@ -122,9 +122,22 @@ type Manifest struct {
 	// Needs is the interface (modwire.Interface) it needs susynth to have; 0:
 	// any.
 	Needs int `json:"needs,omitempty"`
+	// NeedsAlso are words for what was added to that interface since, which it cannot
+	// do without (modwire.Knows).
+	NeedsAlso []string `json:"needs-also,omitempty"`
 	// Unknown are the other words it has, which this susynth does not know,
 	// but for those that begin with x-: they are the module's own.
 	Unknown []string `json:"-"`
+}
+
+// lacks are the words of NeedsAlso that this susynth does not know, the first few.
+func (m Manifest) lacks() (words []string) {
+	for _, w := range m.NeedsAlso {
+		if !slices.Contains(modwire.Knows(), w) && len(words) < 8 {
+			words = append(words, w)
+		}
+	}
+	return words
 }
 
 // Said is what to tell the person of a manifest that can be used: which words of
@@ -181,6 +194,10 @@ func (m Manifest) check() error {
 		return errors.New("the interface it needs is not a number from 1")
 	case m.Needs > modwire.Interface:
 		return fmt.Errorf("it needs a later susynth (it needs interface %d, and this one has %d)", m.Needs, modwire.Interface)
+	case slices.ContainsFunc(m.NeedsAlso, func(w string) bool { return !goodRole.MatchString(w) }):
+		return errors.New("what it needs also (needs-also) is not words of small letters, digits and -")
+	case len(m.lacks()) > 0:
+		return fmt.Errorf("it needs a later susynth (it needs %s, which this one does not know)", strings.Join(m.lacks(), ", "))
 	case !GoodName(m.Name):
 		return errors.New("its name is not small letters, digits and -, forty at most (such as glicol)")
 	case !m.IsLanguage() && !m.HasEffects():

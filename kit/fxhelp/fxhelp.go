@@ -8,7 +8,8 @@
 // do, and hand each block of sound over in memory they share (kit/beside):
 //
 //	hello susynth-fx 1                     the helper's first line
-//	names                                  -> names <TAB> JSON: [{"name","mix"}]
+//	names                                  -> names <TAB> JSON: [{"name","mix"}],
+//	                                       or {"effects":[{"name","mix"}]}
 //	new  ID NAME RATE PATH JSON-OPTIONS    make an effect; PATH is its memory
 //	set  ID NAME JSON-OPTIONS              change its options
 //	tick ID FRAMES BLOCK KEYED             process a block
@@ -181,6 +182,22 @@ func (s *served) run(src fx.Source) {
 			beside.Finish(mem.Done, mem.Status, j.block, OK)
 		}
 	}
+}
+
+// Names is what a helper answers names with: a list, or an object with it in, which has
+// room for more. A line that is added here is sent only to a helper that says in it that
+// it takes that. Serve writes the list yet, which every susynth reads.
+type Names struct {
+	Effects []Named `json:"effects"`
+}
+
+// ReadNames reads either.
+func ReadNames(b []byte) (Names, error) {
+	var n Names
+	if strings.HasPrefix(strings.TrimSpace(string(b)), "{") {
+		return n, json.Unmarshal(b, &n)
+	}
+	return n, json.Unmarshal(b, &n.Effects)
 }
 
 // Serve answers susynth from in on out with the effects of src, until in

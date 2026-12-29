@@ -50,7 +50,7 @@ type Config struct {
 
 const (
 	// greets is how long a helper has to greet and to say what it can sound.
-	greets = 10 * time.Second
+	greets = time.Minute
 	// often is how many times in a minute it may end before it is left stopped.
 	often = 3
 	// look is how often it is looked at.
@@ -166,7 +166,7 @@ func (h *Host) start() (*voicehelp.Line, error) {
 		return nil, err
 	}
 	cmd := exec.Command(path, voicehelp.Arg)
-	cmd.Env = append(run.BaseEnv(), modwire.InterfaceEnv+"="+strconv.Itoa(modwire.Interface))
+	cmd.Env = append(run.BaseEnv(), modwire.InterfaceEnv+"="+strconv.Itoa(modwire.Interface), modwire.KnowsEnv+"="+strings.Join(modwire.Knows(), " "))
 	last := &tail{}
 	cmd.Stderr = last
 	cmd.WaitDelay = 2 * time.Second // should another program hold its output open

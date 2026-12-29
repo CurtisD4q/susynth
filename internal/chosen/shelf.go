@@ -2,6 +2,7 @@ package chosen
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -41,7 +42,8 @@ type Language struct {
 	Main       bool     // it is what Reader and Runner give
 
 	mod    modules.Module
-	once   sync.Once
+	mu     sync.Mutex // held as it is loaded
+	done   bool       // it has been
 	reader lang.Reader
 	run    runner.Runner
 	loaded atomic.Bool     // load is done, well or not
@@ -63,7 +65,7 @@ var shelved []*Language // Shelve's
 // until the function it gives is called: for tests.
 func Shelve(name string, endings []string, r runner.Runner) (off func()) {
 	l := &Language{Name: name, Extensions: endings, reader: r.Reader(), run: r}
-	l.once.Do(func() {})
+	l.done = true
 	l.asked.Store(true)
 	l.loaded.Store(true)
 	shelfMu.Lock()
@@ -310,16 +312,31 @@ func Compile(m modules.Module) error {
 
 // Reader is the language's reader, with every ability it answers.
 func (l *Language) Reader() (lang.Reader, error) {
-	l.once.Do(l.load)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.once()
 	l.asked.Store(l.why == nil)
-	l.loaded.Store(true)
+	l.loaded.Store(l.done)
 	return l.reader, l.why
+}
+
+// once loads it, if it has not been. One that was only too slow, on a computer with much
+// else to do, is loaded again the next time it is asked for. mu is held.
+func (l *Language) once() {
+	if l.done {
+		return
+	}
+	l.why, l.cannot = nil, nil
+	l.load()
+	l.done = !errors.Is(l.why, modhost.ErrSlow)
 }
 
 // Runner is the language as the sequencer runs it; an error for one that
 // can only be read.
 func (l *Language) Runner() (runner.Runner, error) {
-	l.once.Do(l.load)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.once()
 	if l.why != nil {
 		return nil, l.why
 	}

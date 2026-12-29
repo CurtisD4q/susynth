@@ -38,9 +38,9 @@ const frozenIn = "testdata/interface-1"
 
 // frozen are the sums of those files.
 var frozen = map[string]string{
-	"shape-1.txt": "657808e9e7711e751851e2586773c450832536a1a75fb91d8d78eda00f9029e2",
-	"lines-1.txt": "f3a70236f942a14de2bdc17bdb8aeb5026843be87c651fac39b3dd5b34a88e73",
-	"words-1.txt": "a1f3661236c7a9d1399967d4c834222c4bf6f20409c87a085e6f277a05eceb7d",
+	"shape-1.txt": "a34b69c70f77d260a279312e5f117ec58537b5b70fddbdc27f72ca27d658a69a",
+	"lines-1.txt": "cf8cd3746c0e58b9a4558df47714a1af88532226d00bb9255f384e58b3d2ef6a",
+	"words-1.txt": "a561daeeaa2dcb00638f3af6bc38fd043d5bcd5e81dd6ea57f85e2d2834e56b6",
 }
 
 // crossing are the values that cross, by what they are called there. Of a question and
@@ -50,6 +50,7 @@ var crossing = map[string]any{
 	"question": struct {
 		Ask       string        `json:"ask"`
 		Interface int           `json:"interface,omitempty"`
+		Knows     []string      `json:"knows,omitempty"`
 		Effects   []string      `json:"effects,omitempty"`
 		Code      string        `json:"code,omitempty"`
 		Part      string        `json:"part,omitempty"`
@@ -68,6 +69,7 @@ var crossing = map[string]any{
 	"voices: names": voicehelp.Names{},
 	"voices: notes": voicehelp.Given{},
 	"effects: name": fxhelp.Named{},
+	"effects: names, or a list of those in it": fxhelp.Names{},
 }
 
 // The promised fields of a question and an answer are those that cross.
@@ -145,6 +147,7 @@ func TestTheWordsThatCross(t *testing.T) {
 	now := map[string]bool{
 		fmt.Sprintf("interface %d", modwire.Interface):                                                                                    true,
 		fmt.Sprintf("wire %d", modwire.Wire):                                                                                              true,
+		"environment " + modwire.KnowsEnv + ", words with a space between":                                                                true,
 		"environment " + modwire.InterfaceEnv:                                                                                             true,
 		fmt.Sprintf("effects greet: hello %s %d", fxhelp.Protocol, fxhelp.Version):                                                        true,
 		fmt.Sprintf("language, started with %s, greets: hello %s %d", langhelp.Arg, langhelp.Protocol, langhelp.Version):                  true,
@@ -258,7 +261,7 @@ func write(t *testing.T, name string, lines []string) {
 func TestTheLinesThatCross(t *testing.T) {
 	values := map[string]any{
 		"question": &modwire.Question{}, "answer": &modwire.Answer{},
-		"voices: names": &voicehelp.Names{}, "voices: notes": &voicehelp.Given{}, "effects: name": &fxhelp.Named{},
+		"voices: names": &voicehelp.Names{}, "voices: notes": &voicehelp.Given{}, "effects: name": &fxhelp.Named{}, "effects: names, or a list of those in it": &fxhelp.Names{},
 	}
 	if n := os.Getenv("WRITE_INTERFACE"); n != "" {
 		var lines []string

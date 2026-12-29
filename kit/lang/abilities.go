@@ -69,9 +69,10 @@ type Taken struct {
 }
 
 // AskedBy is a language that is told which interface the susynth has that asks it
-// (modwire.Interface), as it is asked what it is.
+// (modwire.Interface), and what it knows beyond that (modwire.Knows), as it is asked
+// what it is.
 type AskedBy interface {
-	AskedBy(number int)
+	AskedBy(number int, knows []string)
 }
 
 // SetTeller is a language with more to say of a set's parts than their

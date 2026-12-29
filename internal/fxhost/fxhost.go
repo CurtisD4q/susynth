@@ -15,7 +15,6 @@
 package fxhost
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -96,18 +95,24 @@ func Open(cfg Config) (*Host, error) {
 	host := &Host{cfg: cfg, stop: make(chan struct{}), pong: make(chan struct{}, 1), odd: make(chan struct{}, 1)}
 	named := make(chan []fxhelp.Named, 1)
 	host.run = helper.Config{
-		Name: cfg.Name, Path: cfg.Path, Protocol: fxhelp.Protocol, Version: fxhelp.Version,
-		Env: append(run.BaseEnv(), collectSooner, modwire.InterfaceEnv+"="+strconv.Itoa(modwire.Interface)),
+		StartTimeout: greets,
+		Name:         cfg.Name, Path: cfg.Path, Protocol: fxhelp.Protocol, Version: fxhelp.Version,
+		Env: append(run.BaseEnv(), collectSooner, modwire.InterfaceEnv+"="+strconv.Itoa(modwire.Interface), modwire.KnowsEnv+"="+strings.Join(modwire.Knows(), " ")),
 		OnLine: func(line string) {
-			var got []fxhelp.Named
+			var got fxhelp.Names
 			text, says := strings.CutPrefix(line, "say\t")
 			list, names := strings.CutPrefix(line, "names\t")
+			if names {
+				var err error
+				got, err = fxhelp.ReadNames([]byte(list))
+				names = err == nil
+			}
 			switch {
 			case says:
 				host.told(text)
-			case names && json.Unmarshal([]byte(list), &got) == nil:
+			case names:
 				select {
-				case named <- got:
+				case named <- got.Effects:
 				default:
 				}
 				select {
@@ -144,7 +149,7 @@ func Open(cfg Config) (*Host, error) {
 	case <-host.odd:
 		h.Stop(time.Second)
 		return nil, fmt.Errorf("%s %s", cfg.Name, wroteOdd)
-	case <-time.After(10 * time.Second):
+	case <-time.After(greets):
 		h.Stop(time.Second)
 		return nil, fmt.Errorf("%s did not say which effects it has", cfg.Name)
 	}
@@ -199,6 +204,10 @@ func (host *Host) back() {
 // mostHung is how often a helper may go wrong within a minute and be started
 // again, as one that stops may stop.
 const mostHung = 3
+
+// greets is how long a helper has to greet, and then to say which effects it has: far
+// more than it needs, as it may be started beside much else.
+const greets = time.Minute
 
 // What a helper is ended for.
 const (

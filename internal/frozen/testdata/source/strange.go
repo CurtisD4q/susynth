@@ -83,6 +83,9 @@ func (l lines) Write(b []byte) (int, error) {
 
 func line(s string) string {
 	f := strings.Split(s, "\t")
+	if last := f[len(f)-1]; f[0] == "names" && strings.HasPrefix(last, "[") { // the effects', in the form that has room for more
+		f[len(f)-1] = `{"effects":` + last + `}`
+	}
 	if last := f[len(f)-1]; strings.HasPrefix(last, "{") || strings.HasPrefix(last, "[{") {
 		f[len(f)-1] = string(more([]byte(last)))
 	}

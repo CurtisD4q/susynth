@@ -124,6 +124,10 @@ func beyond(ev lang.Event) bool {
 	return ev.Kind == lang.EventEffect || ev.Kind == lang.EventEffectEnd || ev.Kind == lang.EventChange
 }
 
+// mostCopies has the numbers that what sounds the notes is given stay below 1<<53, which
+// is whole in any language's JSON: those that a language gives are below 1<<40.
+const mostCopies = 1 << 13
+
 // numbered is an event with its numbers made this Player's own: each copy of the
 // language counts from 1, and what one opened may ring on under the next. An
 // effect that opens is known until it ends (endAll). p.mu is held.
@@ -154,7 +158,7 @@ func (p *Player) endAll() {
 	}
 	clear(p.effects)
 	p.owe()
-	p.copies++
+	p.copies = (p.copies + 1) % mostCopies // long gone is what the first of them opened
 	era := p.era
 	p.mu.Unlock()
 	if len(ends) > 0 {

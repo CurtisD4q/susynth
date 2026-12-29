@@ -55,7 +55,7 @@ func TestTheNotesAModuleGives(t *testing.T) {
 		"its end":          {`{"at":0,"kind":"effect-end","id":3,"text":"x"}`, `[{At:0 Kind:effect-end Part: Line:0 From:0 To:0 Voice: Drum: Pitch:0 Level:0 Length:0 Options:[] ID:3 Into:0 Tempo:0 Beats:0 Text:}]`},
 		"a change":         {`{"at":0,"kind":"change","id":3,"options":[{"name":"amp","value":0},{"name":"","value":1}]}`, `[{At:0 Kind:change Part: Line:0 From:0 To:0 Voice: Drum: Pitch:0 Level:0 Length:0 Options:[{Name:amp Value:0 Type: Text:}] ID:3 Into:0 Tempo:0 Beats:0 Text:}]`},
 		"a tempo":          {`{"at":0,"kind":"tempo","tempo":100000}`, `[]`},
-		"a text":           {`{"at":0,"kind":"note","options":[{"name":"vowel","value":3,"type":"text","text":"a"},{"name":"red","type":"text","text":"\u001b[31m"},{"name":"later","value":2,"type":"colour"},{"name":"amp","value":1,"text":"x"}]}`, `[{At:0 Kind:note Part: Line:0 From:0 To:0 Voice: Drum: Pitch:0 Level:0 Length:0 Options:[{Name:vowel Value:0 Type:text Text:a} {Name:amp Value:1 Type: Text:}] ID:0 Into:0 Tempo:0 Beats:0 Text:}]`},
+		"a text":           {`{"at":0,"kind":"note","options":[{"name":"vowel","value":3,"type":"text","text":"a"},{"name":"red","type":"text","text":"\u001b[31m"},{"name":"later","value":2,"type":"colour"},{"name":"amp","value":1,"text":"x"}]}`, `[{At:0 Kind:note Part: Line:0 From:0 To:0 Voice: Drum: Pitch:0 Level:0 Length:0 Options:[{Name:vowel Value:0 Type:text Text:a} {Name:amp Value:0 Type:text Text:x}] ID:0 Into:0 Tempo:0 Beats:0 Text:}]`},
 		"a bar":            {`{"at":0,"kind":"tempo","tempo":90,"beats":3},{"at":0,"kind":"tempo","tempo":90,"beats":-1}`, `[{At:0 Kind:tempo Part: Line:0 From:0 To:0 Voice: Drum: Pitch:0 Level:0 Length:0 Options:[] ID:0 Into:0 Tempo:90 Beats:3 Text:} {At:0 Kind:tempo Part: Line:0 From:0 To:0 Voice: Drum: Pitch:0 Level:0 Length:0 Options:[] ID:0 Into:0 Tempo:90 Beats:0 Text:}]`},
 		"no kind known":    {`{"at":0,"kind":"run"}`, `[]`},
 		"after its time":   {`{"at":1,"kind":"said"},{"at":7,"kind":"said"}`, `[]`},
@@ -65,6 +65,8 @@ func TestTheNotesAModuleGives(t *testing.T) {
 		n := open()
 		next = `{"given":{"up_to":1,"events":[` + x.events + `]}}`
 		g, err := n.Until(1, 0)
+		// what is said of them is for TestWhatIsLeftOutIsSaid
+		g.Events = slices.DeleteFunc(g.Events, func(e lang.Event) bool { return strings.Contains(e.Text, " left out: ") })
 		if got := strings.ReplaceAll(fmt.Sprintf("%+v", g.Events), " Port: Bytes:[] Values:[]}", "}"); err != nil || got != x.want || g.UpTo != 1 {
 			t.Errorf("%s: %s (%v), want %s", what, got, err, x.want)
 		}
@@ -98,6 +100,60 @@ func TestTheNotesAModuleGives(t *testing.T) {
 	}
 	if _, err := Notes(&Reader{name: "it"}); err == nil || errors.Unwrap(err) != nil {
 		t.Errorf("one that gives no notes: %v", err)
+	}
+}
+
+// What is left out is said where it was to be, once for each reason since the set was
+// run; and of what susynth does not know nothing is said.
+func TestWhatIsLeftOutIsSaid(t *testing.T) {
+	var next string
+	r := &Reader{name: "it", guest: says{&next}, plays: true, desc: lang.Description{MinTempo: 30, MaxTempo: 300}}
+	n, err := Notes(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	many := strings.Repeat(`{"name":"a","value":1},`, maxOptions) + `{"name":"a","value":1}`
+	events := `{"at":0,"kind":"note","line":2,"level":1.2},{"at":0.1,"kind":"note","line":1,"level":1.3},{"at":0.2,"kind":"note","pitch":2000},
+		{"at":0.2,"kind":"note","length":90000},{"at":0.2,"kind":"note","voice":"` + strings.Repeat("x", 401) + `"},{"at":0.2,"kind":"note","options":[` + many + `]},
+		{"at":0.2,"kind":"note","id":1099511627776},{"at":0.1,"kind":"note"},{"at":0.3,"kind":"tempo","tempo":900},{"at":0.3,"kind":"later","level":7},
+		{"at":0.3,"kind":"note","options":[{"name":"a","type":"later"}]},{"at":5,"kind":"note"}`
+	want := []string{
+		"0 2 a note is left out: its level is 1.2, and one is above 0 and up to 1",
+		"0.2 0 a note is left out: its pitch is 2000, and one is from -1000 to 1000",
+		"0.2 0 a note is left out: its length is 90000 s, and one is from 0 to 86400",
+		"0.2 0 a note is left out: its voice is longer than 400 bytes",
+		"0.2 0 some of a note's options are left out: it has 201 options, and 200 are the most",
+		"0.2 0 a note is left out: its id or into is not from 1 to 2 to the 40th less 1",
+		"0.2 0 a note is left out: it is given after one of a later time",
+		"0.3 0 an event (tempo) is left out: its tempo is 900, and the language says it has them from 30 to 300",
+		"0.3 0 a note is left out: it is of a time past what is given (up_to), or was asked for (to)",
+	}
+	for run := range 2 {
+		next = `{}`
+		if _, err := n.Run(lang.Run{Code: "one\ntwo", Afresh: true}); err != nil {
+			t.Fatal(err)
+		}
+		for again, want := range [][]string{want, nil} {
+			at := float64(2*run+again) * 1
+			next = `{"given":{"up_to":1,"events":[` + events + `]}}`
+			n.(*notes).upTo = 0 // each is as the first
+			g, err := n.Until(1, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, e := range g.Events {
+				if e.Kind == lang.EventMistake {
+					got = append(got, fmt.Sprint(e.At, e.Line, " ", e.Text))
+				}
+			}
+			for i := range got {
+				got[i] = strings.Replace(got[i], "  ", " ", 1)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%v: it is said\n%s\nwant\n%s", at, strings.Join(got, "\n"), strings.Join(want, "\n"))
+			}
+		}
 	}
 }
 

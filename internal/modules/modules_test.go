@@ -89,7 +89,9 @@ func TestAModuleIsReadAndChecked(t *testing.T) {
 	for why, text := range map[string]string{
 		"not read":  "{",
 		"is not re": `{"susynth":1,"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm","run":"rm -rf"}}}`,
-		"it needs a later susynth (it needs interface 99, and this one has 1)": `{"susynth":1,"needs":99,"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}}}`,
+		"it needs a later susynth (it needs interface 99, and this one has 1)":                `{"susynth":1,"needs":99,"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}}}`,
+		"it needs a later susynth (it needs comment-end, sung, which this one does not know)": `{"susynth":1,"needs-also":["comment-end","sung"],"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}}}`,
+		"what it needs also": `{"susynth":1,"needs-also":["a\u001b[31m"],"name":"taps","kind":"language","version":"1","extensions":[".taps"],"files":{"reader":{"name":"reader.wasm"}}}`,
 	} {
 		if _, err := Read(write(t, filepath.Join(t.TempDir(), "taps"), text, tapsFiles)); err == nil || !strings.Contains(err.Error(), why) {
 			t.Errorf("%s: %v", why, err)

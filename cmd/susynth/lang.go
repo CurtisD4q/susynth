@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
@@ -27,7 +28,15 @@ import (
 // one (internal/chosen) until a set of another is read (speak), or another
 // is asked for by a command that is given no set (takeLang). A command has
 // one set in hand at a time.
-var language lang.Reader = chosen.Reader()
+var language = mainLanguage()
+
+// mainLanguage loads the main one, as the program starts, and tells who waits for it.
+func mainLanguage() lang.Reader {
+	if needsLanguage(os.Args[1:]) {
+		defer slowly(chosen.Name)()
+	}
+	return chosen.Reader()
+}
 
 // playing is that language as a sequencer runs it: nil for one that is read
 // and not played.
@@ -89,10 +98,31 @@ func sayStarting(l *chosen.Language) (done func()) {
 	if l.Loaded() {
 		return func() {}
 	}
-	t := time.AfterFunc(2*time.Second, func() {
-		fmt.Fprintf(stderr, "starting %s (the first run compiles it, which takes a moment)…\n", l.Name)
-	})
-	return func() { t.Stop() }
+	return slowly(l.Name)
+}
+
+// slowly tells the person that a language is being got ready, where that takes a
+// while, and that it is at it yet every half minute, until the function it gives is
+// called.
+func slowly(name string) (done func()) {
+	over := make(chan struct{})
+	go func() {
+		began, wait := time.Now(), 2*time.Second
+		for {
+			select {
+			case <-over:
+				return
+			case <-time.After(wait):
+			}
+			if wait == 2*time.Second {
+				fmt.Fprintf(stderr, "starting %s (the first run compiles it, which takes a moment)…\n", name)
+			} else {
+				fmt.Fprintf(stderr, "still compiling %s, for %d s now: it is done once, and takes longer on a slow or a busy computer…\n", name, int(time.Since(began).Seconds()))
+			}
+			wait = 30 * time.Second
+		}
+	}()
+	return sync.OnceFunc(func() { close(over) })
 }
 
 // soundless is the error for a command that is about the sound a language's

@@ -29,6 +29,11 @@ func TestWhatIsNotKnown(t *testing.T) {
 			t.Errorf("%q: %v, want %q", in, err, want)
 		}
 	}
+	for _, in := range []string{`[{"name":"echo","mix":0.5}]`, `{"effects":[{"name":"echo","mix":0.5,"later":1}],"takes":["later"]}`} {
+		if n, err := ReadNames([]byte(in)); err != nil || len(n.Effects) != 1 || n.Effects[0] != (Named{Name: "echo", Mix: 0.5}) {
+			t.Errorf("%s: %+v, %v", in, n, err)
+		}
+	}
 	got, ok := options(`{"mix":0.5,"vowel":"a","curve":[1,2],"on":null}`)
 	if !ok || !maps.Equal(got, map[string]float64{"mix": 0.5}) {
 		t.Errorf("options: %v, %v", got, ok)
