@@ -315,11 +315,11 @@ fe44a8cccd89edae internal/live/testdata/sound/comments_prose.glicol, cut off mid
 472c99eae7ded823 internal/live/testdata/sound/comments_song.glicol: read
 fe44a8cccd89edae internal/live/testdata/sound/comments_song.glicol: checked
 618a5476bd763e00 internal/live/testdata/sound/comments_song.glicol, cut off mid-way: read
-406e160f529936d3 internal/live/testdata/sound/comments_song.glicol, cut off mid-way: checked
+f443b71df65df628 internal/live/testdata/sound/comments_song.glicol, cut off mid-way: checked
 7778e51158170224 internal/live/testdata/sound/groove.glicol: read
 fe44a8cccd89edae internal/live/testdata/sound/groove.glicol: checked
 c1c9dbc4cf5e6fe5 internal/live/testdata/sound/groove.glicol, cut off mid-way: read
-adf8665840296c32 internal/live/testdata/sound/groove.glicol, cut off mid-way: checked
+9ce2a7f31fd051bf internal/live/testdata/sound/groove.glicol, cut off mid-way: checked
 6b052ebe6b68231d internal/live/testdata/sound/samples.glicol: read
 fe44a8cccd89edae internal/live/testdata/sound/samples.glicol: checked
 e1b3a2b8347b4d6d internal/live/testdata/sound/samples.glicol, cut off mid-way: read
@@ -430,7 +430,7 @@ fe44a8cccd89edae examples/glass_circuit.glicol: checked
 fe44a8cccd89edae examples/glass_circuit.glicol, cut off mid-way: checked
 
 # TestGlicolAsAModuleHasGlicolsAbilities
-e24330e59718979d its sounds
+e37d0c764200647c its sounds
 40c6e48f158fad9c examples of "808bd"
 18fda3664e91615f examples of "bd"
 7dac1ab526078437 examples of "piano"
@@ -454,7 +454,7 @@ fd5f105fca0b8929 its drum names
 1009b0ce1be42b92 a set that varies: for the site
 ba6d403b77660f51 a set that varies: varied
 4afe03af3469ddc4 a set that cannot vary as it says: for the site
-42cbf2ae32f3fd69 a set that cannot vary as it says: varied
+0535fa474806bbef a set that cannot vary as it says: varied
 a26f78cd29a154a6 internal/live/testdata/compat/ok/api_add.glicol: for the site
 1517439784dea2b5 internal/live/testdata/compat/ok/api_add.glicol: varied
 2eccebdc68c4ea14 internal/live/testdata/compat/ok/api_bd.glicol: for the site
@@ -762,7 +762,7 @@ c834870f0c958875 not a set, not: its notes counted, a free name, what it uses
 6daca317ee00a551 not a set, not: lifted, and fitted in
 95b312bc07b32f22 not a set, not: alone
 54b1f3a88e1d6eee not a set, not: its takes
-57fb117ba81f2da6 not a set, not: a take added
+083f8560b63be42f not a set, not: a take added
 4adce5be6a8cc396 not a set, not: at [2 0]: the note
 bfe2ad0c42e64c70 not a set, not: at [2 0]: notes typed
 d3f2e13c264c85f4 not a set, not: at [2 0]: a slide
@@ -930,7 +930,7 @@ ff58d25d33f04cb3 glicol/starters/template-ambient.glicol, drone: its steps
 0eb4f9adcd342c7e glicol/starters/template-ambient.glicol, drone: lifted, and fitted in
 eb92db6a7def93a0 glicol/starters/template-ambient.glicol, drone: alone
 54b1f3a88e1d6eee glicol/starters/template-ambient.glicol, drone: its takes
-c317219d21dcfb7f glicol/starters/template-ambient.glicol, drone: a take added
+402399156df50740 glicol/starters/template-ambient.glicol, drone: a take added
 4adce5be6a8cc396 glicol/starters/template-ambient.glicol, drone: at [13 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-ambient.glicol, drone: at [13 0]: notes typed
 d661dcc8ef7fe6b6 glicol/starters/template-ambient.glicol, drone: at [13 0]: a slide
@@ -968,7 +968,7 @@ d9147edd42893b00 glicol/starters/template-ambient.glicol, air: its notes counted
 e0df473f6663efda glicol/starters/template-ambient.glicol, air: lifted, and fitted in
 a80099614200bf7a glicol/starters/template-ambient.glicol, air: alone
 54b1f3a88e1d6eee glicol/starters/template-ambient.glicol, air: its takes
-56c3276cffefa7a5 glicol/starters/template-ambient.glicol, air: a take added
+3029dc09a4c13366 glicol/starters/template-ambient.glicol, air: a take added
 4adce5be6a8cc396 glicol/starters/template-ambient.glicol, air: at [20 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-ambient.glicol, air: at [20 0]: notes typed
 0eb71c0d73217050 glicol/starters/template-ambient.glicol, air: at [20 0]: a slide
@@ -1181,7 +1181,7 @@ cc7f27716ec997d5 glicol/starters/template-dnb.glicol, growl: its notes counted, 
 4dcd0229e6856ce1 glicol/starters/template-dnb.glicol, growl: lifted, and fitted in
 be9e8b1d02328947 glicol/starters/template-dnb.glicol, growl: alone
 54b1f3a88e1d6eee glicol/starters/template-dnb.glicol, growl: its takes
-b1559a0b74cc820f glicol/starters/template-dnb.glicol, growl: a take added
+1740d3d5fbb4f26e glicol/starters/template-dnb.glicol, growl: a take added
 4adce5be6a8cc396 glicol/starters/template-dnb.glicol, growl: at [19 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-dnb.glicol, growl: at [19 0]: notes typed
 ef14e553828759fc glicol/starters/template-dnb.glicol, growl: at [19 0]: a slide
@@ -1415,7 +1415,7 @@ f905e3758637306c glicol/starters/template-house.glicol, ~c3: at [23 1]: a slide
 e1cb906b04839194 glicol/starters/template-house.glicol, stabs: lifted, and fitted in
 6da9aaa5f71e1001 glicol/starters/template-house.glicol, stabs: alone
 54b1f3a88e1d6eee glicol/starters/template-house.glicol, stabs: its takes
-0af269c0c9463768 glicol/starters/template-house.glicol, stabs: a take added
+8dfe6d224cb80767 glicol/starters/template-house.glicol, stabs: a take added
 4adce5be6a8cc396 glicol/starters/template-house.glicol, stabs: at [20 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-house.glicol, stabs: at [20 0]: notes typed
 ca3bd203f8b93727 glicol/starters/template-house.glicol, stabs: at [20 0]: a slide
@@ -1590,7 +1590,7 @@ cb23b867622bd88c glicol/starters/template-lofi.glicol, keys: its steps
 1c5da4921504e1e4 glicol/starters/template-lofi.glicol, keys: lifted, and fitted in
 eb69456a78a70396 glicol/starters/template-lofi.glicol, keys: alone
 54b1f3a88e1d6eee glicol/starters/template-lofi.glicol, keys: its takes
-2b48a1bf6d42e1ac glicol/starters/template-lofi.glicol, keys: a take added
+ede7c9df49135507 glicol/starters/template-lofi.glicol, keys: a take added
 4adce5be6a8cc396 glicol/starters/template-lofi.glicol, keys: at [16 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-lofi.glicol, keys: at [16 0]: notes typed
 18d44b8580aa4859 glicol/starters/template-lofi.glicol, keys: at [16 0]: a slide
@@ -1683,7 +1683,7 @@ f905e3758637306c glicol/starters/template-lofi.glicol, ~echo: at [29 1]: a slide
 7ae3cc763de33aef glicol/starters/template-lofi.glicol, tune: lifted, and fitted in
 d7b4c3b4c80acac8 glicol/starters/template-lofi.glicol, tune: alone
 54b1f3a88e1d6eee glicol/starters/template-lofi.glicol, tune: its takes
-a6fdbb04c9444942 glicol/starters/template-lofi.glicol, tune: a take added
+15f25853870aec5b glicol/starters/template-lofi.glicol, tune: a take added
 4adce5be6a8cc396 glicol/starters/template-lofi.glicol, tune: at [26 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-lofi.glicol, tune: at [26 0]: notes typed
 bd01b982f63d048b glicol/starters/template-lofi.glicol, tune: at [26 0]: a slide
@@ -1860,7 +1860,7 @@ c954d082c1a1cca1 glicol/starters/template-techno.glicol, wash: its notes counted
 70474280d5aceaa6 glicol/starters/template-techno.glicol, wash: lifted, and fitted in
 d26b47b0c603e9a2 glicol/starters/template-techno.glicol, wash: alone
 54b1f3a88e1d6eee glicol/starters/template-techno.glicol, wash: its takes
-d45408f9fe434625 glicol/starters/template-techno.glicol, wash: a take added
+384a00a4419abab5 glicol/starters/template-techno.glicol, wash: a take added
 4adce5be6a8cc396 glicol/starters/template-techno.glicol, wash: at [19 0]: the note
 bfe2ad0c42e64c70 glicol/starters/template-techno.glicol, wash: at [19 0]: notes typed
 8f9976072a7f4ae1 glicol/starters/template-techno.glicol, wash: at [19 0]: a slide
@@ -2089,7 +2089,7 @@ e199803bf9d3965e examples/glass_circuit.glicol, lead: its steps
 f9b82eb7092b4508 examples/glass_circuit.glicol, lead: lifted, and fitted in
 4eb11e5e2fd73815 examples/glass_circuit.glicol, lead: alone
 54b1f3a88e1d6eee examples/glass_circuit.glicol, lead: its takes
-8b1d964910d3d5fd examples/glass_circuit.glicol, lead: a take added
+2fb7aee955c13f94 examples/glass_circuit.glicol, lead: a take added
 4adce5be6a8cc396 examples/glass_circuit.glicol, lead: at [13 0]: the note
 bfe2ad0c42e64c70 examples/glass_circuit.glicol, lead: at [13 0]: notes typed
 5cc6a87de1768ffb examples/glass_circuit.glicol, lead: at [13 0]: a slide
@@ -2183,7 +2183,7 @@ f905e3758637306c examples/glass_circuit.glicol, ~st3: at [40 1]: a slide
 86e3c976b62e8a9a examples/glass_circuit.glicol, stabs: lifted, and fitted in
 d268b67454358b9d examples/glass_circuit.glicol, stabs: alone
 54b1f3a88e1d6eee examples/glass_circuit.glicol, stabs: its takes
-0af269c0c9463768 examples/glass_circuit.glicol, stabs: a take added
+8dfe6d224cb80767 examples/glass_circuit.glicol, stabs: a take added
 4adce5be6a8cc396 examples/glass_circuit.glicol, stabs: at [24 0]: the note
 bfe2ad0c42e64c70 examples/glass_circuit.glicol, stabs: at [24 0]: notes typed
 de0d8f776a226833 examples/glass_circuit.glicol, stabs: at [24 0]: a slide
@@ -2202,7 +2202,7 @@ f905e3758637306c examples/glass_circuit.glicol, stabs: at [40 1]: a slide
 93f07de140f77bb4 examples/glass_circuit.glicol, bass: lifted, and fitted in
 ba6fbc0e2a1fe832 examples/glass_circuit.glicol, bass: alone
 54b1f3a88e1d6eee examples/glass_circuit.glicol, bass: its takes
-f2ce089522a1d38d examples/glass_circuit.glicol, bass: a take added
+0af40344c8d78911 examples/glass_circuit.glicol, bass: a take added
 4adce5be6a8cc396 examples/glass_circuit.glicol, bass: at [27 0]: the note
 bfe2ad0c42e64c70 examples/glass_circuit.glicol, bass: at [27 0]: notes typed
 2bfdbb59a65a05f2 examples/glass_circuit.glicol, bass: at [27 0]: a slide
