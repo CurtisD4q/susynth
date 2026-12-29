@@ -183,7 +183,7 @@ func (g *graph) bytes(u *unit, more ...lang.Option) int64 {
 	ev := u.of.ev
 	ev.Options = slices.Clone(ev.Options)
 	for _, name := range sorted(u.of.now) {
-		ev.Options = append(ev.Options, lang.Option{Name: name, Value: u.of.now[name]})
+		ev.Options = append(ev.Options, u.of.now[name])
 	}
 	ev.Options = append(ev.Options, more...)
 	return max(u.room.bytes, g.sized.Holds(ev))
