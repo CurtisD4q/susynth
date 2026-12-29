@@ -146,9 +146,10 @@ that cannot be made.
 .TP
 .BI "compose [\-o OUT.glicol] [\-over] [\-json] " song.plan
 Make the set a plan says: every note as patterns, every sound as a line, and each part at the
-level its job sits at in a mix. Most sounds a plan names are made with effects, so this and
+level its job sits at in a mix. The set is written in Glicol, and most sounds a plan names are made
+with effects, so this and
 .B part
-need the Sonic Pi module. The same plan makes the same set. A set that is there is not
+need two modules, the Glicol module and the Sonic Pi module. The same plan makes the same set. A set that is there is not
 written over, unless
 .B \-over
 says so, and then it is kept beside the new one as song.1.glicol. With
@@ -253,8 +254,8 @@ a helper is a program like any other and runs with your rights: \fBadd\fR says s
 whose file is not the one its module names. For such a module \fBcheck\fR lists its effects.
 A module can also bring samples, as one archive that is only read.
 susynth itself holds no language, no effects and no samples: Glicol and its samples are the
-Glicol module's, without which no set is played, and the effects the Sonic Pi module's,
-without which a set that asks for one is not played. With none added, \fBmodules\fR says where
+Glicol module's, without which no Glicol set is played, and Sonic Pi, its sounds and the effects the
+Sonic Pi module's, without which no Sonic Pi set is played, nor any set that asks for an effect. With none added, \fBmodules\fR says where
 the two are.
 susynth fetches no module itself.
 .IP

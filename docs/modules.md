@@ -14,10 +14,11 @@ git clone https://github.com/CurtisD4q/susynth-glicol-module
 susynth modules add susynth-glicol-module
 ```
 
-If you came to make one, know before you start that Glicol is the one language susynth plays
-today: a module for another can be added, and its reader run with `susynth modules check`, but
-its sets are not played yet ([What is not built yet](#what-is-not-built-yet)), unless it runs in a
-helper program of the module's ([A language in a helper](#a-language-in-a-helper)).
+If you came to make one, know before you start what of it is played. susynth plays two languages
+today, Glicol and Sonic Pi. A language that runs in a helper program of its module's is played, as Sonic
+Pi is ([A language in a helper](#a-language-in-a-helper)). One whose module has a reader alone can be
+added, and its reader run with `susynth modules check`, but its sets are not played yet
+([What is not built yet](#what-is-not-built-yet)).
 
 This guide was written from the code at commit `8286a06` and brought up to `1ffca1b`
 (24 December 2026), when a language module was built from this guide alone, by someone who
@@ -458,7 +459,7 @@ Three things follow for whoever adds a module:
 With Glicol taken out of the program:
 
 - **A set in another language than Glicol is played** where the module has an engine that answers
-  what Glicol's does, or is a language in a helper that gives notes. One whose module has a reader
+  what Glicol's does, or is a language in a helper that gives notes, as Sonic Pi is. One whose module has a reader
   alone is read (`susynth check SET`, `modules check NAME SET`) and not played. The editor does not
   start without the Glicol module; the commands that play or check a set do.
 - **The engine of a new language.** `module.json` may list an `engine` file, and `add` checks
@@ -472,7 +473,6 @@ With Glicol taken out of the program:
   tried.
 - **Effects helpers on Windows.** There is no shared memory for them there. A language in a helper
   needs none, and was not tried there.
-- **The voices of a language in a helper.** Its notes are played by susynth's own.
 - **Fetching.** susynth downloads no module; a person downloads one and adds it from where
   it is.
 - **Signatures, and a list of modules to choose from.** There are none. susynth knows two

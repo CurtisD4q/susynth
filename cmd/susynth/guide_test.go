@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -26,6 +27,16 @@ func TestTheGuidesCodeIsTheLanguages(t *testing.T) {
 	for _, own := range []string{" >> ", "seq ", "sawsynth", `sp \`} {
 		if strings.Contains(string(src), own) {
 			t.Errorf("guide.go has %q in it: a line of a language's code is the language's to give", own)
+		}
+	}
+}
+
+// A set that a plan makes is Glicol's, with the Sonic Pi module's effects: the guide and the man page name both.
+func TestWhatComposeNeedsNamesBothModules(t *testing.T) {
+	for where, text := range map[string]string{"the guide": guideText(), "the man page": manPage} {
+		text = strings.Join(strings.Fields(strings.ReplaceAll(text, "\n.B part\n", "\npart\n")), " ")
+		if !regexp.MustCompile(`part need two modules, (the )?Glicol (module )?and (the )?Sonic Pi`).MatchString(text) {
+			t.Errorf("%s does not say that compose and part need the Glicol module and the Sonic Pi module", where)
 		}
 	}
 }
