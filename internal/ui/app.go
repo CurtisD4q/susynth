@@ -7,6 +7,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -443,6 +444,11 @@ func (a *App) loadInitial(o Options, first bool) {
 			a.knowState(a.setFile, nil)
 		}
 		a.loadSound(false)
+	}
+	if file := cmp.Or(a.setFile, a.toMake); file != "" { // later is told as it is opened
+		if as := chosen.ReadAs(file); as != "" && !a.statusErr {
+			a.say(cmp.Or(a.status, a.setName+" is open")+" ("+as+")", false)
+		}
 	}
 	switch {
 	case later != "":
