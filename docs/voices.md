@@ -50,6 +50,7 @@ helper's; and `voices`: the helper's. So the language can tell a name nobody has
 set's line (a mistake that is a `Warning`, or an
 `EventMistake` as the set plays), and can give a note for a sample of the person's own whose name it
 does not know. Both lists are as they were when the set was run.
+The person's own are the first of `samples`, and `lengths` has how many seconds each of them lasts, as its file is then (0: the file does not say).
 
 A language should give **no note** for a sound that does not exist. If it gives one, that is silent.
 
@@ -173,6 +174,8 @@ A language may open effects round some of its notes, and change a note or an eff
 
 A helper in Go gives its `Voices` a method `Effect` (`voicehelp.Effects`), and a `Voice` a method `Change`
 (`voicehelp.Changer`); `voicehelp.Serve` does the rest.
+Where the effects of a player may hold only so much memory, `Voices` says how much each holds and how much all may
+(`voicehelp.Sized`). Which are left out then goes by the frame each begins on, so a set is the same each time.
 
 ## The memory
 

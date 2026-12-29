@@ -285,6 +285,65 @@ func TestEffectsThatGoWrong(t *testing.T) {
 	}
 }
 
+// sized is fxSteps of which only so many have room, and that take unlike times to make.
+type sized struct {
+	fxSteps
+	most int64
+}
+
+func (s *sized) Open(int) Voices { return s }
+
+func (s *sized) Holds(lang.Event) int64 { return 1 << 20 }
+
+func (s *sized) Most() (int64, string) { return s.most << 20, "Use fewer" }
+
+func (s *sized) Effect(ev lang.Event, after int64) (Effect, error) {
+	time.Sleep(time.Duration(ev.ID*5%7) * time.Millisecond)
+	return s.fxSteps.Effect(ev, after)
+}
+
+// Of more effects than there is room for, those that begin last are left out, the same each time, and the person is told; and
+// there is room again when the others are over.
+func TestRoomGoesByWhatBeginsFirst(t *testing.T) {
+	const most, all = 5, 24
+	l, _ := talk(t, &sized{most: most})
+	for range 3 {
+		p := open(t, l)
+		var given []Note
+		slots := make([]int, all)
+		for i := range int64(all) {
+			slots[i] = int(i)
+			given = append(given, effect(i+1, 0, 0, "times", by(3)), into(i+1, 0, int(i), 100, 1000, 0.25))
+		}
+		for i := range int64(all) {
+			given = append(given, ends(i+1, 1200))
+		}
+		given = append(given, effect(all+1, 0, 9600, "times", by(3)), into(all+1, 0, 0, 9600, 1000, 0.25))
+		p.Give(given, 1)
+		got := heard(t, p, 0, 14400, 480, slots...)
+		for i := range got {
+			want := []float32{0.25}
+			if i < most {
+				want[0] = 0.75
+			}
+			if i == 0 {
+				want = append(want, 0.75) // the later one, for which there is room again
+			}
+			var levels []float32
+			_, to := edges(got[i])
+			for _, v := range to {
+				if v != 0 {
+					levels = append(levels, v)
+				}
+			}
+			if !slices.Equal(levels, want) {
+				t.Errorf("part %d is at %v, want %v", i, levels, want)
+			}
+		}
+		p.Close()
+	}
+}
+
 // staged is fxSteps with a last stage for each part: half the level, and what came before, once more.
 type staged struct{ fxSteps }
 

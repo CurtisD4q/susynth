@@ -91,6 +91,9 @@ func (p *Player) named(r lang.Run) lang.Run {
 		}
 	}
 	r.Samples = own
+	if p.o.Lengths != nil && len(own) > 0 {
+		r.Lengths = p.o.Lengths(own)
+	}
 	if n, ok := p.src.(Named); ok {
 		voices, samples := n.Names()
 		r.Voices, r.Samples = voices, slices.Concat(own, samples)
