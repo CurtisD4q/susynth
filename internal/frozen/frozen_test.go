@@ -47,10 +47,11 @@ const (
 // interface 1 first, none of them is ever changed. Until then WRITE_INTERFACE=1 builds them
 // anew.
 var sums = map[string]string{
-	"reader.wasm.gz":        "ba77d84a4e2bc541dab25e39a44631f46c3c5fd73d5243d30accb6f053254498",
-	"helper-linux-amd64.gz": "a5ee83d524e4786523b95acf4683bf42ed4b6b51d181a1c1eaf841f66adad73e",
+	"reader.wasm.gz":        "5bdfdc1c4325b1d0ec16d3c04438f4d78e420de1d67b77486b05247593ddf807",
+	"helper-linux-amd64.gz": "0914d58ae5bc65ecdc9bdd7af2b112579c8da38fb72a709e953a6c781ef560f1",
 	"reader-gave.txt":       "b8b4ca1cff55520888cc51c66c68838f02a70f29badc27cb7361551e41349ff5",
 	"helper-gave.txt":       "e2889207701a0886c912fe3e18f3eb882b93cda3c4e4b4830d9315e8b0e70f4e",
+	"every-line.txt":        "5a2c5ec6fdde6726252d8956661dffbd0294d11a4834f3979ee2be0a5def2c8a",
 }
 
 var writing = os.Getenv("WRITE_INTERFACE") != ""
