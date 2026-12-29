@@ -600,11 +600,16 @@ func (s *Seq) note(n Note) {
 // noteAsIs is note for what names a line of the code as it is written.
 func (s *Seq) noteAsIs(n Note) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.keepNote(n)
+}
+
+// keepNote is noteAsIs with mu held.
+func (s *Seq) keepNote(n Note) {
 	s.notes = append(s.notes, n)
 	if len(s.notes) > 200 {
 		s.notes = s.notes[len(s.notes)-200:]
 	}
-	s.mu.Unlock()
 }
 
 // Say adds a message for the person from outside the code that is running.
@@ -1054,7 +1059,6 @@ func (s *Seq) runHeld(id, set int, x scripted) {
 	}
 	samples, missing, ready := s.soundsFor(id, glCode, extra)
 	if !ready {
-		s.noteAsIs(Note{Kind: "log", Warn: true, RunID: id, Text: "reading the sounds of this set: they are long, and it plays when they are read…"})
 		return
 	}
 	missing = withFits(missing, sNotes)
@@ -1512,7 +1516,19 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 	}
 	s.triedSaid() // of what was tried before
 	if err := s.try(set, glCode, samples, true); err != nil {
-		return append(out, s.in().refusal(glCode, err)), false
+		no := s.in().refusal(glCode, err)
+		if all && no.Line > 0 && !strings.HasSuffix(no.Text, " more)") { // a language may say one as it is run, and all as it reads
+			more := 0
+			for _, m := range s.in().Reader().Read(code).Mistakes {
+				if !m.Warning && m.Line != no.Line {
+					more++
+				}
+			}
+			if more > 0 {
+				no.Text += fmt.Sprintf(" (and %d more)", more)
+			}
+		}
+		return append(out, no), false
 	}
 	if !all {
 		return out, true
@@ -2020,16 +2036,15 @@ func (s *Seq) usePlugs(code string) {
 		// a part the set gives no instrument plays the tone, where the
 		// language brings no voices of its own, and every part plays the
 		// samples its notes name as drums, but for those that are sounded
-		own, toneWarm := runner.HasVoices(s.in().Runner), false
+		own := runner.HasVoices(s.in().Runner)
 		for part := range heard {
 			cp := m[s.in().trackName(part)]
 			if cp.SFZ == nil && cp.Instrument == "" && !own {
 				if z, err := synth.ToneSFZ(ownTone); err == nil {
 					cp.SFZ, cp.Tone = z, true
-					if !toneWarm {
-						toneWarm = true
-						warm = append(warm, func() { z.Warm(everyKey) }) // which notes it gives nobody knows before
-					}
+					// the first note may come with the next block, and which notes there are nobody
+					// knows before: all of them are made here. It takes some 40 ms, once
+					z.Warm(everyKey)
 				}
 			}
 			cp.Drums = true

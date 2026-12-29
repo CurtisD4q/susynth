@@ -5,6 +5,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"strconv"
 	"strings"
@@ -67,6 +68,9 @@ func sent(e lang.Event) lang.Event {
 type copyOf struct{ language }
 
 func (c copyOf) Ask(_ context.Context, q []byte) ([]byte, error) {
+	if bytes.Contains(q, []byte("# stops")) { // an answer that is not one line: the copy is ended for it
+		return []byte("{\n}"), nil
+	}
 	return modwire.Reply(c.language, q), nil
 }
 func (copyOf) Close() {}

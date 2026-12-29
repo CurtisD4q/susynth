@@ -125,10 +125,15 @@ func slips(l lang.Reader, s *songmodel.Set, code string) []lang.Mistake {
 			}
 		}
 	}
-	if own := l.Read(code).Tempo; own > 0 && s.Tempo > 0 && own != s.Tempo {
-		if at := s.Model.Of(songmodel.KindBPM); len(at) > 0 {
-			say(at[len(at)-1].No, "%s %s: the code itself is at %g, and susynth counts the set's bars at %g, which is the tempo it gives %s too: have the same in both",
-				s.In.Mark, at[len(at)-1].Text, own, s.Tempo, d.Titled())
+	own := l.Read(code).Tempo // which comes before susynth's bpm line
+	for _, c := range s.Comments {
+		switch {
+		case c.Kind == songmodel.KindBPM && own > 0:
+			if at, ok := songmodel.ReadBPM(c.Fields[1]); ok && at != own {
+				say(c.Line, "%s %s does nothing here: the code itself is at %g, and that is what is played", s.In.Mark, c.Text, own)
+			}
+		case c.Kind == songmodel.KindSecTempo && s.Song.Index(c.Fields[1]) >= 0:
+			say(c.Line, "%s %s does nothing here: a section has the tempo of the set, in a language that gives its notes itself", s.In.Mark, c.Text)
 		}
 	}
 	for _, w := range s.Words {
@@ -183,7 +188,7 @@ func unheard(s *songmodel.Set, c songmodel.Said) string {
 var (
 	firstWords = []string{"bpm", "time", "link", "section", "song", "bus", "move", "set", "midi", "master"}
 	afterPart  = []string{"sends", "ducks", "plays", "through", "level", "gain"}
-	ofSection  = []string{"tempo", "level"}
+	ofSection  = []string{"level"}
 )
 
 // begun are the lines that begin as one of susynth's with a number in its place, and do not go

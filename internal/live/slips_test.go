@@ -28,7 +28,7 @@ func TestTheSlipsInALanguageOfNotes(t *testing.T) {
 		"# section b 4: all":               "write # section verse 8 bars: all",
 		"# section b 4 bars: nobody":       "section b: the code has no round called nobody",
 		"# lead lvel 0.2":                  "did you mean # lead level 0.2?",
-		"# verse tmpo 90":                  "did you mean # verse tempo 90?",
+		"# verse lvel -3 dB":               "did you mean # verse level -3 dB?",
 		"# bass level 0.2":                 "the code has no round called bass",
 		"# bass gain -3 dB":                "no round called bass",
 		"# bass through reverb":            "the code has no round called bass",
@@ -52,7 +52,7 @@ func TestTheSlipsInALanguageOfNotes(t *testing.T) {
 		"tempo 90 # its own":               "", // no line of susynth's
 		"# bpm 120":                        "",
 		"# time 3/4":                       "",
-		"# verse tempo 90":                 "",
+		"# verse tempo 90":                 "does nothing here: a section has the tempo of the set",
 		"# verse level -3 dB":              "",
 		"# lead level 0.5":                 "",
 		"# hall level 0.5":                 "",
@@ -74,7 +74,7 @@ func TestTheSlipsInALanguageOfNotes(t *testing.T) {
 			t.Errorf("%s: %+v, want %q", line, got, want)
 		}
 	}
-	if got := Doubts(rounds.New(), "# bpm 90\ntempo 60\nlead:\n  play 60\n"); len(got) != 1 || got[0].Line != 1 || !strings.Contains(got[0].Text, "the code itself is at 60, and susynth counts the set's bars at 90") {
+	if got := Doubts(rounds.New(), "# bpm 90\ntempo 60\nlead:\n  play 60\n"); len(got) != 1 || got[0].Line != 1 || !strings.Contains(got[0].Text, "# bpm 90 does nothing here: the code itself is at 60") {
 		t.Errorf("two tempos: %+v", got)
 	}
 }
@@ -102,20 +102,23 @@ func TestTheToneIsReadyBeforeItsNotes(t *testing.T) {
 	if _, err := modtest.Glicol.Source(); err != nil {
 		t.Skip(err)
 	}
-	s := NewIn(ahead.Runner(rounds.New(), openRounds, ahead.Options{}), engine.New(), testCache)
+	eng := engine.New()
+	s := NewIn(ahead.Runner(rounds.New(), openRounds, ahead.Options{}), eng, testCache)
 	defer s.Close()
 	<-s.ready
-	s.Run("tempo 20\nlead:\n  play 23\n  rest 8\n", 0)
+	s.Run("tempo 60\nlead:\n  play 23\n  rest 8\n", 0)
 	z, err := synth.ToneSFZ(ownTone)
 	if err != nil {
 		t.Fatal(err)
 	}
+	for end := time.Now().Add(20 * time.Second); !eng.Snapshot().Playing; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the set does not begin")
+		}
+	}
 	for _, key := range []float64{19, 101} { // which the set may come to
-		word := z.PlayWord(key, 0.8, 0, "")[0].Word
-		for end := time.Now().Add(20 * time.Second); !synth.SampleLoaded(word); time.Sleep(time.Millisecond) {
-			if time.Now().After(end) {
-				t.Fatalf("the tone at %g is not made ready", key)
-			}
+		if !synth.SampleLoaded(z.PlayWord(key, 0.8, 0, "")[0].Word) {
+			t.Errorf("the tone at %g is not ready as the set is run", key)
 		}
 	}
 }
@@ -147,4 +150,27 @@ func (s *shortOf) Until(to float64, most int) (lang.Given, error) {
 	g, err := s.Player.Until(min(to, s.at), most)
 	s.gave = g.UpTo >= s.at
 	return g, err
+}
+
+// first is rounds that names the first of its mistakes alone as a set is run.
+type first struct{ *rounds.Player }
+
+func (f first) Run(r lang.Run) ([]lang.Mistake, error) {
+	ms, err := f.Player.Run(r)
+	return ms[:min(1, len(ms))], err
+}
+
+// A set that is refused for one thing, with more wrong in it, is said to have more.
+func TestARefusalSaysThatThereIsMore(t *testing.T) {
+	if _, err := modtest.Glicol.Source(); err != nil {
+		t.Skip(err)
+	}
+	s := NewIn(ahead.Runner(rounds.New(), func() (lang.NotePlayer, io.Closer, error) { return first{rounds.New()}, nil, nil }, ahead.Options{}), engine.New(), testCache)
+	defer s.Close()
+	if ns := s.Check("lead:\n  play sixty\n  nothing such\n"); len(ns) != 1 || ns[0].Line != 2 || !strings.HasSuffix(ns[0].Text, " (and 1 more)") {
+		t.Errorf("two mistakes: %+v", ns)
+	}
+	if ns := s.Check("lead:\n  play sixty\n"); len(ns) != 1 || strings.Contains(ns[0].Text, "more") {
+		t.Errorf("one: %+v", ns)
+	}
 }
