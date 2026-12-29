@@ -33,7 +33,7 @@ beside it, as `template-house-2.glicol`, say.
 - **As in Sonic Pi 5.1:** a set that names no tempo starts at 120. One written for an older Sonic Pi wants `use_bpm 60` at its top.
 - **Change a loop and run the set again:** the round that is playing ends as it was, and the new one follows, as in Sonic Pi.
   A loop that you take out ends at once.
-- **Your own samples** play by their names, from susynth's samples folder.
+- **Your own samples** play by their names, from susynth's samples folder. One that you add as a set plays is heard the next time you run it.
 - **Some sounds are left out**, `:bd_haus` and `:loop_amen` among them, as their licence is not clear. They are silent, and that is said
   at the line. A file of your own by that name plays instead.
 - **MIDI and OSC:** a set's notes go to the MIDI output that you choose in Settings. OSC is off until you turn on *OSC from sets* there, since a
@@ -62,6 +62,7 @@ What else differs from Sonic Pi is on [the language's page](https://github.com/C
 - **A MIDI device that is not plugged in** when susynth starts stays chosen.
 - **A song's first beat** was cut off now and then when it was started from silence.
 - **A set saved on Windows**, or with characters nobody can see from a web page, is read by every command as the editor reads it.
+- **A MIDI file or a score of so many seconds** no longer has a note in it that begins just as the time ends.
 - **A terminal that is closed** ends held MIDI notes and keeps a recording whole.
 - **An effects helper that hangs** is started again.
 
