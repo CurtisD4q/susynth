@@ -82,6 +82,9 @@ func (effects) DefaultMix(name string) float64 {
 	}
 	return 0.5
 }
+func (effects) Times(name string) ([]string, bool) {
+	return []string{"hold"}, name == "test_gain"
+}
 func (effects) FromHz(_ string, o map[string]float64) {
 	if hz, ok := o["hz"]; ok {
 		o["gain"] = hz / 1000

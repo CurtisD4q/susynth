@@ -368,6 +368,16 @@ func (host *Host) DefaultMix(name string) float64 {
 	return 1
 }
 
+// Times are the options of name that the helper said are times (fx.Timed).
+func (host *Host) Times(name string) (options []string, said bool) {
+	for _, n := range host.names {
+		if n.Name == name && n.Times != nil {
+			return *n.Times, true
+		}
+	}
+	return nil, false
+}
+
 // FromHz leaves the options as the set gave them: the helper turns them
 // into what its effects take, when it is given them.
 func (host *Host) FromHz(string, map[string]float64) {}

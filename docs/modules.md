@@ -131,8 +131,9 @@ built to it are kept as files in `internal/frozen`, with a set and what it gave:
   parts, ends the talk: the helper ends, or susynth ends it, says why, and starts it again. So a helper writes nothing else to its
   standard output; what it has to say to its maker goes to standard error.
 - **A language needs a comment that runs to the end of its line** (`comment_mark`: `//`, `#`, `--`). susynth keeps a song's sections, its mix and its
-  takes in such lines of a set, and writes them itself, each a line of its own. One whose comments need an end mark (`(* … *)`, `#…#`), or whose
-  lines may not be added to, does not fit interface 1: do not name half a comment as the mark, or susynth writes lines that break the set.
+  takes in such lines of a set, and writes them itself: each a line of its own, that begins with the mark, and may be put between any two lines of the set. **A language whose text is a
+  grid, or whose comments have an end mark, fits if it lets a set have such lines beside its own**: whether they are its comments anyway, or are set aside for this. Do not name half
+  of a comment as the mark (`(*` of `(* … *)`), or susynth writes lines that break the set.
 - **What is added to the interface later has a word.** susynth says the words that it knows, and there is none yet. A module that cannot do without one has it in `"needs-also": ["…"]`,
   and a susynth that does not know it refuses the module as needing a later one. **A module that says no `needs` is of interface 1.**
 - **The answer to `came` is empty.** One day it may hold something. Whatever is in it now, susynth passes over.
@@ -275,7 +276,7 @@ susynth modules check knock two.knock
 
 ```
 added knock 0.1.0 (.knock) to /home/you/.local/share/susynth/modules/knock
-a language module's reader reads a set when asked (modules check NAME SET); this susynth does not play a set in a module's language yet
+susynth reads .knock sets from now on, and plays them if the language gives their notes
 
 knock 1: a language of notes, files .knock, comments #, a part is a door
 its reader reads a set; it knows 2 words
@@ -504,8 +505,8 @@ With Glicol taken out of the program:
   starts with whichever language is there; what writes a set (`compose`, `start`) needs the Glicol module.
 - **The engine of a new language.** There is none: a module of another name than `glicol` that lists an `engine` is refused. What an
   engine is asked is Glicol's own, and no part of [the interface](#the-interface-and-its-number).
-- **A module that is not written in Go.** [lines.md](lines.md) has all that it needs, and nobody has written one
-  from it yet.
+- **A kit for another language than Go.** [lines.md](lines.md) has all that such a module needs. A small one in Python was written
+  from it, to try the page.
 - **Effects helpers on Windows.** There is no shared memory for them there. A language in a helper
   needs none, and was not tried there.
 - **Fetching.** susynth downloads no module; a person downloads one and adds it from where
@@ -513,8 +514,8 @@ With Glicol taken out of the program:
 - **Signatures, and a list of modules to choose from.** There are none. susynth knows two
   modules by name (`glicol`, `sonicpi`), only so that it can say which to add when a set
   needs one.
-- **Versions of the kit.** The kit's packages can still change and have no version of their
-  own. A reader built against another form of questions is refused, not misread.
+- **Versions of the kit.** The kit has no number of its own yet: a module names the commit of a release ([A language's reader](#a-languages-reader)). What
+  crosses is kept as [the interface](#the-interface-and-its-number) says, whichever commit a module is built with.
 
 ## Where each part comes from
 

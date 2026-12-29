@@ -34,6 +34,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -97,6 +98,14 @@ func (m Mem) setKillDelay(s float64) { atomic.StoreUint64(m.kill, math.Float64bi
 type Named struct {
 	Name string  `json:"name"`
 	Mix  float64 `json:"mix"`
+	// Times are the options that are times (fx.Timed): nil is not said, and fx.BeatTimes
+	// hold, while an empty list says that there are none.
+	Times *[]string `json:"times,omitempty"`
+}
+
+// Is reports whether it says the same.
+func (n Named) Is(m Named) bool {
+	return n.Name == m.Name && n.Mix == m.Mix && (n.Times == nil) == (m.Times == nil) && (n.Times == nil || slices.Equal(*n.Times, *m.Times))
 }
 
 // job is one line for an effect, done in the order the lines came.
@@ -232,7 +241,14 @@ func Serve(src fx.Source, in io.Reader, out io.Writer) error {
 		case f[0] == "names" && len(f) == 1:
 			var list []Named
 			for _, n := range src.Names() {
-				list = append(list, Named{Name: n, Mix: src.DefaultMix(n)})
+				is := Named{Name: n, Mix: src.DefaultMix(n)}
+				if t, ok := src.(fx.Timed); ok {
+					if times, said := t.Times(n); said {
+						times = append([]string{}, times...) // none is a list too
+						is.Times = &times
+					}
+				}
+				list = append(list, is)
 			}
 			b, _ := json.Marshal(list)
 			say("names\t" + string(b))

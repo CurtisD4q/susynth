@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -78,6 +79,9 @@ func TestAnEffectOfAHelper(t *testing.T) {
 	names := h.Names()
 	if len(names) != 7 || names[0] != "test_crash" || names[4] != "test_key" || h.DefaultMix("test_half") != 0.25 || h.DefaultMix("nothing") != 1 {
 		t.Fatalf("names: %v", names)
+	}
+	if half, key := fx.TimesOf(h, "test_half"), fx.TimesOf(h, "test_key"); !slices.Equal(half, []string{"hold"}) || !slices.Equal(key, fx.BeatTimes) {
+		t.Errorf("the times of test_half are %q, and of test_key %q", half, key)
 	}
 	if h.New("nothing", 48000, nil) != nil {
 		t.Fatal("an effect the helper has not was made")
