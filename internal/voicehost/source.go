@@ -3,15 +3,30 @@ package voicehost
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/ahead"
 	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/voicehelp"
 )
+
+// view is a source's player and its parts at a moment. It is not changed.
+type view struct {
+	p             *voicehelp.Player
+	begun, closed bool
+	slots         map[string]int
+	last          map[string]int64
+}
+
+// show has the thread that renders go by what there is now. mu is held.
+func (s *source) show() {
+	s.view.Store(&view{s.p, s.begun, s.closed, maps.Clone(s.slots), maps.Clone(s.last)})
+}
 
 // source is the voices of one set that plays (ahead.Source): a player in the
 // helper, or in the one that was started in its place. The player is opened with
@@ -21,20 +36,31 @@ type source struct {
 	rate int
 	gave chan struct{} // more has been given
 
-	mu      sync.Mutex // held over nothing that waits
-	p       *voicehelp.Player
-	begun   bool             // it has had a player
-	lost    bool             // and lost it, with the sound it had
-	slots   map[string]int   // the parts', in the player's memory
-	last    map[string]int64 // the frame each part's last note starts at
-	notes   []voicehelp.Note // those to come, for a helper started again,
-	effects []*effect        // and the effects that are open, in the order they opened
-	upTo    float64
-	at      int64 // the frame that all before has been heard
-	full    bool  // that there are too many parts has been said
-	said    []lang.Event
-	idx     []int // Render's own
-	closed  bool
+	// turn is held by who gives, starts again or lets go, over all of it: the
+	// lines go in order. It is taken before mu, and never by the thread that
+	// renders (Render and Rings, which wait for no lock).
+	turn    sync.Mutex
+	notes   []voicehelp.Note // those to come, for a helper started again; turn's
+	effects []*effect        // and the effects that are open, in the order they opened; turn's
+	till    float64          // and how far all are given, in seconds; turn's
+
+	mu    sync.Mutex
+	p     *voicehelp.Player
+	begun bool             // it has had a player
+	slots map[string]int   // the parts', in the player's memory
+	last  map[string]int64 // the frame each part's last note starts at
+
+	// what the thread that renders goes by, which waits for no lock: view is a
+	// copy of the above, made anew with each change
+	view atomic.Pointer[view]
+	upTo atomic.Int64 // the frame that all is given before
+	at   atomic.Int64 // the frame that all before has been heard
+	lost atomic.Bool  // it had a player and lost it, with the sound it had
+
+	full   bool // that there are too many parts has been said
+	said   []lang.Event
+	idx    []int // Render's own
+	closed bool
 }
 
 var _ interface {
@@ -72,18 +98,23 @@ func (s *source) slot(part string) int {
 	if i, ok := s.slots[part]; ok {
 		return i
 	}
-	used := [voicehelp.Slots]bool{}
-	for p, i := range s.slots {
-		if s.rings(p) {
+	// one that nobody has had comes first. A part that is silent keeps its own while
+	// there is another: an effect in it may sound on, too low to be said to, and
+	// when it is over is not to go by when a note happened to be given
+	now := view{p: s.p, slots: s.slots, last: s.last}
+	for turn := range 2 {
+		used := [voicehelp.Slots]bool{}
+		for _, i := range s.slots {
 			used[i] = true
-		} else {
-			delete(s.slots, p) // it is over, and gets one again with its next note
 		}
-	}
-	for i, u := range used {
-		if !u {
+		if i := slices.Index(used[:], false); i >= 0 {
 			s.slots[part] = i
 			return i
+		}
+		for p := range s.slots {
+			if turn == 0 && !now.rings(p, s.at.Load()) {
+				delete(s.slots, p) // it is over, and gets one again with its next note
+			}
 		}
 	}
 	if !s.full {
@@ -99,25 +130,54 @@ func (s *source) say(line int, text string) {
 	}
 }
 
-func (s *source) Give(notes []lang.Event, upTo float64) {
+// have is what Give and open need of what Render writes.
+func (s *source) have() (p *voicehelp.Player, at int64, begun, closed bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed {
+	return s.p, s.at.Load(), s.begun, s.closed
+}
+
+func (s *source) Give(notes []lang.Event, upTo float64) {
+	s.turn.Lock()
+	defer s.turn.Unlock()
+	p, at, begun, closed := s.have()
+	if closed {
 		return
 	}
-	s.gone(s.at)
+	// each part's last note, and then a slot for each: all that needs mu
+	last := map[string]int64{}
+	for i := range notes {
+		if notes[i].Kind != lang.EventNote {
+			continue
+		}
+		last[notes[i].Part] = max(last[notes[i].Part], s.frame(notes[i].At))
+	}
+	slots := make(map[string]int, len(last))
+	s.mu.Lock()
+	for i := range notes { // in the order they come, for the slots there are
+		part := notes[i].Part
+		if _, had := slots[part]; had || notes[i].Kind != lang.EventNote {
+			continue
+		}
+		if slots[part] = s.slot(part); slots[part] >= 0 {
+			s.last[part] = max(s.last[part], last[part])
+		}
+		if len(slots) == len(last) {
+			break
+		}
+	}
+	s.show()
+	s.mu.Unlock()
+	s.gone(at)
 	given := make([]voicehelp.Note, 0, len(notes))
-	for _, ev := range notes {
-		if ev.Kind != lang.EventNote { // of every part that plays into it, or whose note it is
-			given = append(given, voicehelp.Note{Slot: -1, Event: ev})
+	for i := range notes {
+		if notes[i].Kind != lang.EventNote { // of every part that plays into it, or whose note it is
+			given = append(given, voicehelp.Note{Slot: -1, Event: notes[i]})
 			continue
 		}
-		slot := s.slot(ev.Part)
-		if slot < 0 {
-			continue
+		if slot := slots[notes[i].Part]; slot >= 0 {
+			given = append(given, voicehelp.Note{Slot: slot, Event: notes[i]})
 		}
-		s.last[ev.Part] = max(s.last[ev.Part], s.frame(ev.At))
-		given = append(given, voicehelp.Note{Slot: slot, Event: ev})
 	}
 	room := mostNotes - len(s.notes)
 	for _, n := range given {
@@ -126,45 +186,58 @@ func (s *source) Give(notes []lang.Event, upTo float64) {
 			room--
 		}
 	}
-	s.upTo = upTo
-	switch {
-	case s.p != nil:
-		s.give(given)
-	case !s.begun && len(given) > 0:
+	if p != nil {
+		s.give(p, given, upTo)
+	}
+	s.till = upTo
+	if p == nil && !begun && len(given) > 0 {
 		s.open(s.h.now())
 	}
+	s.upTo.Store(s.frame(upTo)) // once there is a player: a file that is made waits for this
 	select {
 	case s.gave <- struct{}{}:
 	default:
 	}
 }
 
-func (s *source) give(notes []voicehelp.Note) {
-	if err := s.p.Give(notes, s.upTo); err != nil {
+// give is written as it is given, which takes a moment for many notes: turn is
+// held, and mu is not.
+func (s *source) give(p *voicehelp.Player, notes []voicehelp.Note, upTo float64) {
+	if err := p.Give(notes, upTo); err != nil {
+		s.mu.Lock()
 		s.say(0, "a note cannot be given to the voices: "+err.Error())
+		s.mu.Unlock()
 	}
 }
 
 // open opens a player in the helper of l, from the frame that has come, and gives
-// it what is to come. s.mu is held.
+// it what is to come. turn is held, and mu is not.
 func (s *source) open(l *voicehelp.Line) {
-	s.begun = true
-	if l == nil {
-		s.lost = true // one that comes is told of this set (Host.goOn)
-		return
+	var p *voicehelp.Player
+	err := voicehelp.ErrGone
+	if l != nil {
+		p, err = l.Open(s.rate)
 	}
-	p, err := l.Open(s.rate)
+	s.mu.Lock()
+	s.begun = true
+	at := s.at.Load()
 	if err != nil {
-		if s.lost = true; !errors.Is(err, voicehelp.ErrGone) { // which is said by the host
+		s.lost.Store(true)                      // one that comes is told of this set (Host.goOn)
+		if !errors.Is(err, voicehelp.ErrGone) { // which is said by the host
 			s.say(0, "the voices do not play this set: "+err.Error())
 		}
+		s.show()
+		s.mu.Unlock()
 		return
 	}
-	if s.p = p; s.at > 0 {
-		p.Restart(s.at)
+	if at > 0 {
+		p.Restart(at)
 	}
-	s.gone(s.at)
-	s.give(slices.Concat(s.opened(), s.notes))
+	s.p = p
+	s.show()
+	s.mu.Unlock()
+	s.gone(at)
+	s.give(p, slices.Concat(s.opened(), s.notes), s.till)
 }
 
 // effect is an effect that is open, and what it has been changed to.
@@ -175,7 +248,7 @@ type effect struct {
 }
 
 // gone lets go of the notes before a frame. The effects opened before it are kept,
-// as they were left, until they end. s.mu is held.
+// as they were left, until they end. turn is held.
 func (s *source) gone(frame int64) {
 	s.notes = slices.DeleteFunc(s.notes, func(n voicehelp.Note) bool {
 		if s.frame(n.At) >= frame {
@@ -206,7 +279,8 @@ func (s *source) gone(frame int64) {
 }
 
 // opened is what a helper that is started again is told of the effects that are
-// open: that they opened when they did, and what they were changed to since.
+// open: that they opened when they did, and what they were changed to since. turn is
+// held.
 func (s *source) opened() (out []voicehelp.Note) {
 	for _, e := range s.effects {
 		out = append(out, e.Note)
@@ -220,20 +294,26 @@ func (s *source) opened() (out []voicehelp.Note) {
 // goOn has the set play on in a helper that was started in the place of one that
 // is gone.
 func (s *source) goOn(l *voicehelp.Line) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed || !s.begun {
+	s.turn.Lock()
+	defer s.turn.Unlock()
+	was, _, begun, closed := s.have()
+	if closed || !begun {
 		return
 	}
-	if s.p != nil {
+	if was != nil {
 		// the notes it was at as it ended are not given to the next: one of them
 		// may be what ended it
-		past := s.p.Made() + voicehelp.Chunk
+		past := was.Made() + voicehelp.Chunk
 		s.gone(past)
-		s.p.Close()
-		s.p = nil
 	}
-	s.lost = s.at > 0 || len(s.last) > 0
+	s.mu.Lock()
+	s.p = nil
+	s.lost.Store(s.at.Load() > 0 || len(s.last) > 0)
+	s.show()
+	s.mu.Unlock()
+	if was != nil {
+		was.Close()
+	}
 	s.open(l)
 }
 
@@ -252,27 +332,18 @@ func (s *source) Render(from int64, frames int, parts []string, into [][]float32
 			break
 		}
 	}
-	s.mu.Lock()
-	p, lost, given := s.p, s.lost, s.frame(s.upTo) >= to
-	begun := s.begun
-	s.lost = false
-	s.at = from
-	defer func() { // what it has read is over, and not what it reads now
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if s.at == from { // and not begun again meanwhile
-			s.at = to
-		}
-	}()
+	s.at.Store(from)
+	defer s.at.CompareAndSwap(from, to) // what it has read is over, and not what it reads now; nor if it is begun again meanwhile
+	v, lost, given := s.view.Load(), s.lost.Swap(false), s.upTo.Load() >= to
+	p, begun := v.p, v.begun
 	s.idx = s.idx[:0]
 	for _, part := range parts {
-		slot, ok := s.slots[part]
+		slot, ok := v.slots[part]
 		if !ok {
 			slot = -1
 		}
 		s.idx = append(s.idx, slot)
 	}
-	s.mu.Unlock()
 	if p == nil || p.Stopped() {
 		for _, x := range into {
 			clear(x)
@@ -288,45 +359,49 @@ func (s *source) Render(from int64, frames int, parts []string, into [][]float32
 }
 
 func (s *source) givenTo(frame int64) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.closed || s.frame(s.upTo) >= frame
+	return s.view.Load().closed || s.upTo.Load() >= frame
 }
 
-// rings reports whether a part sounds, or has a note to come. s.mu is held.
-func (s *source) rings(part string) bool {
-	yet := s.at
-	if s.p != nil && !s.p.Stopped() {
-		yet = min(yet, s.p.Made()) // a helper that is late has not begun it, though its moment is past
+func (s *source) Rings(part string) bool { return s.view.Load().rings(part, s.at.Load()) }
+
+// rings reports whether a part sounds at a frame or after it, or has a note to
+// come.
+func (v *view) rings(part string, at int64) bool {
+	yet := at
+	if v.p != nil && !v.p.Stopped() {
+		yet = min(yet, v.p.Made()) // a helper that is late has not begun it, though its moment is past
 	}
-	if last, ok := s.last[part]; ok && last >= yet {
+	if last, ok := v.last[part]; ok && last >= yet {
 		return true
 	}
-	slot, ok := s.slots[part]
-	return ok && s.p != nil && s.p.Rings(slot, s.at)
+	slot, ok := v.slots[part]
+	return ok && v.p != nil && v.p.Rings(slot, at)
 }
 
-func (s *source) Rings(part string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.rings(part)
-}
-
+// forget has nothing given. turn and mu are held.
 func (s *source) forget() {
 	s.slots, s.last, s.notes, s.effects = map[string]int{}, map[string]int64{}, nil, nil
-	s.upTo, s.at, s.full, s.lost = 0, 0, false, false
+	s.full = false
+	s.till = 0
+	s.upTo.Store(0)
+	s.at.Store(0)
+	s.lost.Store(false)
+	s.show()
 }
 
 func (s *source) Restart() {
+	s.turn.Lock()
+	defer s.h.try() // once turn is free, as it may give what plays again
+	defer s.turn.Unlock()
 	s.mu.Lock()
 	s.forget()
 	if s.p != nil {
 		s.p.Restart(0)
 	} else {
 		s.begun = false // the next note opens one, if the helper runs then
+		s.show()
 	}
 	s.mu.Unlock()
-	s.h.try()
 }
 
 func (s *source) Said() []lang.Event {
@@ -354,6 +429,8 @@ func (s *source) Close() error {
 	s.h.mu.Lock()
 	delete(s.h.sources, s)
 	s.h.mu.Unlock()
+	s.turn.Lock()
+	defer s.turn.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closed = true
@@ -361,6 +438,7 @@ func (s *source) Close() error {
 		s.p.Close()
 		s.p = nil
 	}
+	s.show()
 	select {
 	case s.gave <- struct{}{}:
 	default:

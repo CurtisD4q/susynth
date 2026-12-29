@@ -834,6 +834,8 @@ func (e *Engine) startHits(n int) {
 		if h.TrackCtl != nil {
 			if h.Move {
 				e.keepTrack(*h.TrackCtl)
+			} else { // the person's from now on: a kept mix, or a control outside
+				delete(e.track(h.TrackCtl.Name).moved, h.TrackCtl.Op)
 			}
 			e.trackCtl(*h.TrackCtl)
 			continue
@@ -845,6 +847,8 @@ func (e *Engine) startHits(n int) {
 		if h.Mix != nil {
 			if h.Move {
 				e.keepMaster(h.Mix)
+			} else {
+				e.handed(h.Mix)
 			}
 			e.mixer.set = e.mixer.set.Apply(h.Mix)
 			continue

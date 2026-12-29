@@ -166,6 +166,10 @@ func (p *Player) give(notes []lang.Event, upTo float64, era int) {
 		notes[i].At -= base
 	}
 	p.src.Give(notes, upTo-base)
+	p.mu.Lock()
+	p.gave = upTo // Restart waits for order, so it is of now yet
+	p.came.Broadcast()
+	p.mu.Unlock()
 }
 
 // forget has the source forget every note, and its clock begin at the frame
@@ -177,7 +181,7 @@ func (p *Player) forget(change func()) {
 	change()
 	// a note it has no more is not shown as one that sounds
 	p.queue = slices.DeleteFunc(p.queue, func(d due) bool { return d.sounded })
-	p.base, p.leaving = p.clock, nil
+	p.base, p.leaving, p.gave = p.clock, nil, p.now()
 	p.era++
 	clear(p.effects)
 	p.mu.Unlock()
@@ -201,11 +205,10 @@ func (p *Player) partsNow() []string {
 	return slices.Concat(p.parts, p.leaving)
 }
 
-// sound fills in the block's sound, from the source where there is one.
-// p.mu is not held: a file waits here, and the notes are given meanwhile.
-func (p *Player) sound(blk *lang.Block, from int64, frames int, wait time.Duration) error {
+// silence gives each of the block's parts silence for its sound. It is Render's.
+func (p *Player) silence(blk *lang.Block, frames int) {
 	if len(blk.Parts) == 0 {
-		return nil
+		return
 	}
 	for len(p.bufs) < len(blk.Parts) {
 		p.bufs = append(p.bufs, nil)
@@ -217,10 +220,15 @@ func (p *Player) sound(blk *lang.Block, from int64, frames int, wait time.Durati
 		p.bufs[i] = p.bufs[i][:2*frames]
 	}
 	blk.Sound = p.bufs[:len(blk.Parts)]
-	if p.src == nil {
-		for _, b := range blk.Sound {
-			clear(b)
-		}
+	for _, b := range blk.Sound {
+		clear(b)
+	}
+}
+
+// sound fills in the block's sound, from the source where there is one.
+// p.mu is not held: a file waits here, and the notes are given meanwhile.
+func (p *Player) sound(blk *lang.Block, from int64, frames int, wait time.Duration) error {
+	if p.silence(blk, frames); len(blk.Parts) == 0 || p.src == nil {
 		return nil
 	}
 	missed := p.src.Render(from, frames, blk.Parts, blk.Sound, wait)

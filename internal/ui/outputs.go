@@ -111,8 +111,9 @@ func (a *App) applyPlugins() {
 	}
 	seq := a.seq
 	s, err := plughost.Open(plughost.SessionConfig{Env: env, Rate: engine.SampleRate, MaxFrames: 4096, Words: a.w,
+		Held:    a.plugIsHeld,
 		Effects: func() []string { return modules.EffectNames(engine.EffectNames()) },
-		Takes:   func() []string { return plughost.Takes(a.language()) },
+		Buses:   func() plughost.Buses { return plughost.Ask(a.language(), engine.EffectNames()) },
 		Log: func(text string, warn bool) {
 			if seq != nil {
 				seq.Say(text, warn)

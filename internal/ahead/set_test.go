@@ -226,3 +226,53 @@ func TestASetAfterOneThatIsTooMuchIsHeard(t *testing.T) {
 		t.Error("run again, it does not go on where it is")
 	}
 }
+
+// held is a language that keeps the set "slow" until it is let go.
+type held struct {
+	onShelf
+	began, goes chan struct{}
+}
+
+func (h *held) Run(r lang.Run) ([]lang.Mistake, error) {
+	if r.Code == "slow" {
+		h.began <- struct{}{}
+		<-h.goes
+	}
+	return h.onShelf.Run(r)
+}
+
+// A set run after it was told to begin again plays from its start, though another set
+// was still being taken then.
+func TestASetRunAfterItBeganAgain(t *testing.T) {
+	began, goes := make(chan struct{}), make(chan struct{})
+	open := func() (lang.NotePlayer, io.Closer, error) {
+		return &held{onShelf{s: &shelf{}}, began, goes}, nil, nil
+	}
+	e := Engine(open, Options{Wait: 5 * time.Second})
+	trial, _ := e.Start(lang.Options{SampleRate: rate})
+	defer trial.Close()
+	x, _ := e.Start(lang.Options{SampleRate: rate})
+	defer x.Close()
+	p := x.(*Player)
+	go func() { <-began; goes <- struct{}{} }()
+	for _, code := range []string{"a set", "slow"} { // tried first, as the sequencer does
+		if err := trial.Update(code); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p.Update("a set")
+	if blk, err := p.Render(3 * rate); err != nil || len(blk.Notes) < 200 {
+		t.Fatalf("%d notes in its first three seconds: %v", len(blk.Notes), err)
+	}
+	p.Update("slow")
+	<-began
+	p.Restart()
+	p.Update("a set")
+	goes <- struct{}{}
+	if blk, err := p.Render(rate); err != nil || len(blk.Notes) < 90 || blk.Notes[0].Frame != 0 {
+		t.Errorf("%d notes in its first second: %v", len(blk.Notes), err)
+	}
+	if n := p.Taken(); n != 2 {
+		t.Errorf("it has taken %d sets", n)
+	}
+}

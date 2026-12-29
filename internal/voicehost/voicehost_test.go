@@ -21,7 +21,7 @@ import (
 
 const rate = 48000
 
-var helper string
+var helper, liar string
 
 func TestMain(m *testing.M) {
 	if !beside.CanShare() {
@@ -34,6 +34,12 @@ func TestMain(m *testing.M) {
 	helper = filepath.Join(dir, "helper")
 	if b, err := exec.Command("go", "build", "-o", helper, "./testdata/helper").CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "building the helper: %v\n%s", err, b)
+		os.RemoveAll(dir)
+		os.Exit(1)
+	}
+	liar = filepath.Join(dir, "liar")
+	if b, err := exec.Command("go", "build", "-o", liar, "./testdata/liar").CombinedOutput(); err != nil {
+		fmt.Fprintf(os.Stderr, "building the other helper: %v\n%s", err, b)
 		os.RemoveAll(dir)
 		os.Exit(1)
 	}
@@ -329,6 +335,73 @@ func BenchmarkABlockOfEightParts(b *testing.B) {
 	b.ReportMetric(float64(spent.Nanoseconds())/float64(n/2), "ns/block")
 }
 
+// A helper that marks its sound as another era's, however busily, is one that makes
+// none: it is ended, and that is said. It cannot cut the memory short under
+// susynth, which would end as it reads it.
+func TestAHelperThatMarksAnotherEra(t *testing.T) {
+	l := &logs{}
+	h := New(Config{Name: "the test module's voices", Program: func() (string, error) { return liar, nil }, Log: l.log, Hangs: 200 * time.Millisecond})
+	t.Cleanup(h.Close)
+	s := open(t, h)
+	s.Give([]lang.Event{note("a", "bell", 0, 5)}, 60)
+	peaks, missed, _ := hear(s, 0, 150, "a")
+	if missed == 0 || slices.Max(peaks) > 0 {
+		t.Errorf("%d blocks were missed, and the loudest is %v", missed, slices.Max(peaks))
+	}
+	if said := l.String(); !strings.Contains(said, "they made no sound in 200ms") || strings.Contains(said, "cut short") {
+		t.Errorf("said:\n%s", said)
+	}
+}
+
+// Many notes given at once hold up nobody who renders meanwhile: they are written
+// out for the helper with nothing held that a block needs.
+func TestManyNotesDoNotHoldUpABlock(t *testing.T) {
+	h, _ := host(t)
+	s := open(t, h).(*source)
+	notes := make([]lang.Event, 4000)
+	for i := range notes {
+		notes[i] = note(fmt.Sprint("p", i%20), "bell", 10+float64(i)/100, 0.1)
+		for o := range 20 {
+			notes[i].Options = append(notes[i].Options, lang.Option{Name: fmt.Sprint("option", o), Value: float64(o) / 3})
+		}
+	}
+	s.Give(notes[:1], 1)
+	// whoever gives, or says what went wrong, holds these; a block is made all the same
+	s.turn.Lock()
+	s.mu.Lock()
+	done := make(chan bool)
+	go func() {
+		hear(s, 0, 3, "p1")
+		s.Rings("p1")
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a block waits for one who gives")
+	}
+	s.mu.Unlock()
+	s.turn.Unlock()
+	given := make(chan bool)
+	go func() {
+		for range 5 {
+			s.Give(notes, 60)
+		}
+		close(given)
+	}()
+	for on := true; on; { // and with -race: what the two share is seen whole
+		select {
+		case <-given:
+			on = false
+		default:
+			hear(s, 1440, 1, "p1")
+		}
+	}
+	if !s.Rings("p19") || s.Rings("p20") {
+		t.Error("the parts that have notes are not those that ring")
+	}
+}
+
 // The effects that the code has open are open in a helper that is started again,
 // as they were changed since; and what an effect rings on for is heard of a part
 // that is over.
@@ -454,5 +527,66 @@ func TestALateHelperKeepsThePartsPlaces(t *testing.T) {
 	defer s.mu.Unlock()
 	if a, b, c := s.slots["held"], s.slots["later"], s.slots["new"]; len(s.slots) != 3 || a == b || b == c || a == c {
 		t.Errorf("their places: %v", s.slots)
+	}
+}
+
+// A part that is silent for a while, in an effect that goes on, has the same effect
+// when it is heard again: parts that come meanwhile are given places that nobody
+// has. So its sound is the same however few notes are given at a time.
+func TestAPartKeepsItsEffects(t *testing.T) {
+	h, l := host(t)
+	parts := []string{"far"}
+	notes := []lang.Event{{Kind: lang.EventEffect, Part: "far", Voice: "echo", ID: 1}}
+	for i := range 4 {
+		n := note("far", "bell", 0.1+3.3*float64(i), 0.05)
+		n.Into = 1
+		notes = append(notes, n)
+	}
+	for i := range 40 {
+		p := fmt.Sprint("p", i)
+		parts = append(parts, p)
+		notes = append(notes, note(p, "bell", 0.28*float64(i), 0.02))
+	}
+	slices.SortStableFunc(notes, func(a, b lang.Event) int { return cmp.Compare(a.At, b.At) })
+	var first []float32 // with all the notes given at once
+	for turn := range 3 {
+		s := open(t, h)
+		if turn == 0 {
+			s.Give(slices.Clone(notes), 13)
+		}
+		rest := notes
+		var all []float32
+		into := make([][]float32, len(parts))
+		for i := range into {
+			into[i] = make([]float32, 960)
+		}
+		for b := range 1150 {
+			if turn > 0 {
+				upTo := float64(480*(b+1)+200) / rate
+				n := 0
+				for n < len(rest) && rest[n].At < upTo {
+					n++
+				}
+				s.Give(slices.Clone(rest[:n]), upTo)
+				rest = rest[n:]
+			}
+			if s.Render(int64(480*b), 480, parts, into, 10*time.Second) {
+				t.Fatal(b, l)
+			}
+			all = append(all, into[0]...)
+		}
+		s.Close()
+		if first == nil {
+			first = all
+			continue
+		}
+		if i := slices.IndexFunc(all, func(x float32) bool { return x != 0 }); i < 0 {
+			t.Fatal("nothing is heard")
+		}
+		for i := range all {
+			if all[i] != first[i] {
+				t.Fatalf("turn %d: it is %v and not %v at frame %d", turn, all[i], first[i], i/2)
+			}
+		}
 	}
 }
