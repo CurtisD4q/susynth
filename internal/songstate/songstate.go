@@ -47,7 +47,7 @@ type State struct {
 	// text (the cursor, the undo history) is given only to that text.
 	Set      string    `json:"set"`
 	TextHash string    `json:"text_sha256"`
-	Saved    time.Time `json:"saved"`
+	Saved    time.Time `json:"saved,omitzero"`
 
 	Mix *Mix `json:"mix,omitempty"`
 	// Snapshots are mixes kept by name to go back to (the Mixer's k and g).
