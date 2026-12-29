@@ -55,9 +55,6 @@ type Options struct {
 	// Once is for one that is not started again here when it stops: who
 	// plays with it opens another, and gives that its set
 	Once bool
-	// Until ends the question being answered as it ends, and with it the file that
-	// answers, as one that took too long does; nil: nothing does
-	Until context.Context
 	// Coming is the reader on its way, from Soon; nil: it is loaded now
 	Coming *Coming
 }
@@ -86,6 +83,14 @@ type Reader struct {
 	name string
 	wait time.Duration // how long it may take to answer, but for a long set (runner.Longer)
 	ran  int           // how long the set is that it was last run with, in bytes; mu's
+
+	// for Close, which does not wait for mu, held over a question: what is
+	// asked, or was last, and that nothing more is to be
+	now struct {
+		sync.Mutex
+		asked  guest
+		closed bool
+	}
 
 	mu    sync.Mutex
 	guest guest
@@ -118,6 +123,9 @@ type guest interface {
 	// answer is the bytes it answers a question's with, in most at the most.
 	// An error is one that is asked nothing more.
 	answer(question []byte, most time.Duration) ([]byte, error)
+	// quit has a question that is being answered, and every one after, end at
+	// once with an error. It is called beside answer, by one who does not wait.
+	quit()
 	shut() error
 }
 
@@ -126,13 +134,19 @@ type sandboxed struct {
 	rt                wazero.Runtime
 	mod               api.Module
 	alloc, call, free api.Function
-	until             context.Context // Options.Until
+	asked             context.Context // over once it has quit
+	over              context.CancelFunc
 }
 
-func (g sandboxed) shut() error { return g.rt.Close(context.Background()) }
+func (g sandboxed) quit() { g.over() }
+
+func (g sandboxed) shut() error {
+	g.over()
+	return g.rt.Close(context.Background())
+}
 
 func (g sandboxed) answer(question []byte, most time.Duration) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(g.until, most)
+	ctx, cancel := context.WithTimeout(g.asked, most)
 	defer cancel()
 	got, err := g.alloc.Call(ctx, uint64(len(question)))
 	if err != nil {
@@ -143,7 +157,9 @@ func (g sandboxed) answer(question []byte, most time.Duration) ([]byte, error) {
 	}
 	got, err = g.call.Call(ctx, got[0], uint64(len(question)))
 	if err != nil {
-		if ctx.Err() != nil {
+		if g.asked.Err() != nil {
+			err = errClosed
+		} else if ctx.Err() != nil {
 			err = fmt.Errorf("no answer in %v", most)
 		}
 		return nil, err
@@ -263,11 +279,6 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 	if r.guest, err = c.run(m.Name); err != nil {
 		return fail(err)
 	}
-	if o.Until != nil {
-		g := r.guest.(sandboxed)
-		g.until = o.Until
-		r.guest = g
-	}
 	if err := r.introduced(m.Manifest, role == "reader"); err != nil {
 		r.guest.shut()
 		return fail(err)
@@ -358,7 +369,8 @@ func (c *compiled) close() {
 // run starts it.
 func (c *compiled) run(name string) (guest, error) {
 	defer c.cancel()
-	g := sandboxed{rt: c.rt, until: context.Background()}
+	g := sandboxed{rt: c.rt}
+	g.asked, g.over = context.WithCancel(context.Background())
 	fail := func(err error) (guest, error) {
 		g.rt.Close(context.Background())
 		if c.in.Err() != nil && c.outer.Err() == nil {
@@ -404,9 +416,15 @@ func (r *Reader) Stopped() error {
 	return r.dead
 }
 
-// Close stops the reader. Every question after is answered as of a reader
-// that has stopped.
+// Close stops the reader, and does not wait for a question it is at. Every
+// question after is answered as of a reader that has stopped.
 func (r *Reader) Close() error {
+	r.now.Lock()
+	r.now.closed = true
+	if r.now.asked != nil {
+		r.now.asked.quit()
+	}
+	r.now.Unlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.dead == nil || r.boot != nil {
@@ -431,6 +449,9 @@ func (r *Reader) revive(text [sha256.Size]byte) bool {
 	r.guest, r.dead = g, nil
 	return true
 }
+
+// errClosed is the answer to a question that Close did not wait for.
+var errClosed = errors.New("it was closed as it was asked")
 
 // errStoppedOn is the answer about a text the reader stopped on before.
 var errStoppedOn = errors.New("it stopped on this text before, and is not asked about it again")
@@ -481,6 +502,11 @@ func (r *Reader) ask(q modwire.Question) (modwire.Answer, error) {
 		r.guest.shut()
 		return a, r.dead
 	}
+	r.now.Lock()
+	if r.now.asked = r.guest; r.now.closed {
+		r.guest.quit()
+	}
+	r.now.Unlock()
 	if q.Ask == modwire.AskRun { // the first notes of a long set take longer too: Ruby, say, compiles it then
 		r.ran = len(q.Code)
 	}

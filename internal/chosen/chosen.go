@@ -243,11 +243,10 @@ type expander struct {
 	ended []endless
 }
 
-// opened is the file as it is open, and what ends it whatever it does.
+// opened is the file as it is open.
 type opened struct {
-	r   *modhost.Reader
-	x   lang.Expander
-	end context.CancelFunc
+	r *modhost.Reader
+	x lang.Expander
 }
 
 // endless is a set whose programs had to be stopped, and what was said of it.
@@ -279,19 +278,16 @@ func (x *expander) open() (*opened, error) {
 	}
 	// it is large (a JavaScript engine): the first time, before it is
 	// kept compiled, it may take a while on a slow machine
-	until, end := context.WithCancel(context.Background())
-	r, err := modhost.OpenRole(context.Background(), x.m, "expander", modhost.Options{CacheDir: x.cache, Start: expanderStart, Until: until})
+	r, err := modhost.OpenRole(context.Background(), x.m, "expander", modhost.Options{CacheDir: x.cache, Start: expanderStart})
 	if err != nil {
-		end()
 		return nil, err
 	}
 	got, ok := lang.As[lang.Expander](r)
 	if !ok {
-		end()
 		r.Close()
 		return nil, fmt.Errorf("the %s module's expander does not run a set's programs", x.m.Name)
 	}
-	return &opened{r, got, end}, nil
+	return &opened{r, got}, nil
 }
 
 // Expand is lang.Expander.
@@ -317,10 +313,9 @@ func (x *expander) ExpandUntil(ctx context.Context, code string, samples []strin
 	if err != nil {
 		return fail(err)
 	}
-	stop := context.AfterFunc(ctx, o.end)
+	stop := context.AfterFunc(ctx, func() { o.r.Close() }) // which ends what it is at
 	got := o.x.Expand(code, samples, seed)
 	if !stop() { // ctx ended, and it with it
-		o.r.Close()
 		return fail(context.Cause(ctx))
 	}
 	x.mu.Lock()
@@ -334,7 +329,6 @@ func (x *expander) ExpandUntil(ctx context.Context, code string, samples []strin
 	}
 	x.mu.Unlock()
 	if !keep {
-		o.end()
 		o.r.Close()
 	}
 	return got
