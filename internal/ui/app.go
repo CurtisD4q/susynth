@@ -113,15 +113,16 @@ type App struct {
 	lang        lang.Reader // the language of the set, when it is not Glicol (lang.go)
 	langName    string      // and what it is called, with what plays it (tongue)
 	langRun     runner.Runner
-	langMu      sync.RWMutex    // an export reads the language while another set may be opened
-	tookBack    string          // the file of the recovery copy that is open, until it is saved
-	loading     string          // the set that waits for its language to be ready
-	opening     int             // counts the sets opened and asked for: toLoad's
-	notPlayed   error           // why the sequencer does not play the set; nil: it does
-	ahead       readAhead       // the set as it was last read, to draw (lastread.go)
-	readWait    time.Duration   // how long a drawing waits for it; 0: until it is read
-	words       map[string]bool // the language's own words, for drawing the code (isWord)
-	wordsOf     string          // the language they are of
+	langMu      sync.RWMutex       // an export reads the language while another set may be opened
+	saving      []*savingRecording // recordings stopped that are on their way to the disk
+	tookBack    string             // the file of the recovery copy that is open, until it is saved
+	loading     string             // the set that waits for its language to be ready
+	opening     int                // counts the sets opened and asked for: toLoad's
+	notPlayed   error              // why the sequencer does not play the set; nil: it does
+	ahead       readAhead          // the set as it was last read, to draw (lastread.go)
+	readWait    time.Duration      // how long a drawing waits for it; 0: until it is read
+	words       map[string]bool    // the language's own words, for drawing the code (isWord)
+	wordsOf     string             // the language they are of
 	cp          chainPane
 	sp          songPane
 	smp         samplePane
@@ -543,8 +544,9 @@ func (a *App) endFirst() {
 	for _, o := range a.outs {
 		o.Close()
 	}
-	a.eng.StopRecording() // a recording still going is finished and kept
+	last := a.eng.EndRecording()
 	a.keepSettings()
+	finishRecordings(append(a.eng.Endings(), last), os.Stderr) // last: a disk that is slow takes its time
 }
 
 // keepSettings writes the settings as susynth ends.
@@ -1246,9 +1248,7 @@ func (a *App) pollSeq() {
 	if a.waitToast && a.seq.IsReady() && !a.seq.Waiting() {
 		a.waitToast = false
 	}
-	if err := a.eng.RecordingFailed(); err != nil {
-		a.say(a.recordingStopped(err), true)
-	}
+	a.pollRecording()
 	sawErr := false
 	fresh := time.Since(a.statusAt) < 2*time.Second && !a.statusErr // what the person just did is on the message row
 	var warned []string                                             // what this batch says could not be done, though the set plays
@@ -1819,17 +1819,6 @@ func (a *App) listSets() string {
 	return strings.Join(names, "  ")
 }
 
-// recordingStopped says why a recording ended before it was asked to, and
-// the name of the file with what it kept, if it kept any: short enough to
-// show whole on an 80-column message row. The Recordings page lists the file.
-func (a *App) recordingStopped(err error) string {
-	why := "recording stopped: " + withoutPath(err)
-	if _, gone := os.Stat(a.recFile); gone != nil {
-		return why + "; nothing was recorded"
-	}
-	return why + "; kept in " + filepath.Base(a.recFile)
-}
-
 // withoutPath is what went wrong with a file, in the words of err but for
 // the file's path: a long one would push the reason off the end of the
 // message row.
@@ -1842,29 +1831,6 @@ func withoutPath(err error) string {
 		return strings.Replace(text, le.Error(), le.Err.Error(), 1)
 	}
 	return text
-}
-
-func (a *App) toggleRecord() {
-	if a.eng.Snapshot().Recording {
-		d, err := a.eng.StopRecording()
-		if err != nil {
-			a.say(a.recordingStopped(err), true)
-			return
-		}
-		a.say(fmt.Sprintf("saved %s (%.0fs)", shortPath(a.recFile), d.Seconds()), false)
-		return
-	}
-	if _, err := paths.Ensure(paths.RecordingsDir()); err != nil {
-		a.say("cannot make the recordings folder: "+withoutPath(err), true)
-		return
-	}
-	file, err := a.eng.StartNewRecording(filepath.Join(paths.RecordingsDir(), "set-"+time.Now().Format("20060102-150405")+".wav"))
-	if err != nil {
-		a.say("cannot record: "+withoutPath(err), true)
-		return
-	}
-	a.recFile = file
-	a.say("recording → "+shortPath(a.recFile), false)
 }
 
 // songPlaying says whether a song is playing, with a note when none is.

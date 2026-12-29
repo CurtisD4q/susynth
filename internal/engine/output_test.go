@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/audiotest"
@@ -94,13 +95,15 @@ func TestARecordingThatFailsSaysWhy(t *testing.T) {
 	if e.RecordingFailed() != nil {
 		t.Fatal("failed before it began")
 	}
-	e.rec.f.Close() // the disk goes away
+	e.rec.w.f.Close() // the disk goes away
 	e.Play()
 	for range 200 { // enough to fill what is held before it is written
 		e.Render(480)
 	}
-	if e.Snapshot().Recording {
-		t.Fatal("still recording to a file that is closed")
+	for end := time.Now().Add(10 * time.Second); e.Snapshot().Recording; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("still recording to a file that is closed")
+		}
 	}
 	if err := e.RecordingFailed(); err == nil {
 		t.Error("it stopped and said nothing")
