@@ -15,7 +15,8 @@
 //   - A set that starts from silence. Its time begins when its first notes
 //     are there, so that none is late however long the language takes to be
 //     ready: Render gives silence until then, and its clock stands. The
-//     language has Options.Limit twice over for that, and no longer.
+//     language has Options.Limit twice over for that, and no longer but for a
+//     long set (runner.Longer), as wherever it is waited for.
 //   - Too many notes. No block is given more than MostInBlock, and no more
 //     than Kept are held: the rest are left out. A language that answers
 //     short (lang.Given.UpTo) is asked again from there.
@@ -41,6 +42,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
@@ -92,6 +94,11 @@ type Options struct {
 	// none are known): a set is told of them as it is run, and a note that
 	// names one is the program's to play, whatever the source has.
 	Samples func() []string
+	// Lengths are how many seconds those last (nil: a set is told of none).
+	Lengths func(names []string) []float64
+	// Uses are the samples a set names in so many words (nil: what its reader finds): those
+	// of the person's own are made ready as it is run, for a source that sounds them.
+	Uses func(code string) []string
 }
 
 // Open starts the language afresh: once for each Player, and again each
@@ -238,6 +245,7 @@ type Player struct {
 
 	// mu's too, for the source of sound
 	mine    map[string]bool  // the program's own samples, as the set was last told
+	theirs  map[string]bool  // and those of them that the source sounds
 	leaving []string         // parts the set had, which still sound
 	base    int64            // the frame the source's clock began at
 	era     int              // how many times it has begun again
@@ -249,7 +257,8 @@ type Player struct {
 	// holdTo is until when a set that starts from silence is waited for, its
 	// clock where it is (zero: none is). mu's too.
 	holdTo time.Time
-	gave   float64 // how far the source has been given its notes
+	long   time.Duration // how much longer than Options.Limit the language has for the set it was last given; mu's
+	gave   float64       // how far the source has been given its notes
 }
 
 // hold has the clock stand until the first notes of the set that starts are
@@ -259,7 +268,7 @@ type Player struct {
 // made for a file: that waits for its notes. p.mu is held.
 func (p *Player) hold() {
 	if p.unheard == 0 {
-		p.holdTo = time.Now().Add(2 * p.o.Limit)
+		p.holdTo = time.Now().Add(2 * (p.o.Limit + p.long))
 	}
 }
 
@@ -360,7 +369,7 @@ func (p *Player) run(code string, set, era int) (wrong []lang.Mistake, at float6
 	}
 	p.mu.Unlock()
 	run := p.named(lang.Run{Code: code, At: at, Tempo: tempo})
-	wrong, err = within(p.o.Limit, func() ([]lang.Mistake, error) { return np.Run(run) })
+	wrong, err = within(p.done, p.o.Limit+runner.Longer(len(code)), func() ([]lang.Mistake, error) { return np.Run(run) })
 	taken := err == nil && !slices.ContainsFunc(wrong, func(m lang.Mistake) bool { return !m.Warning })
 	switch {
 	case another && taken:
@@ -390,8 +399,9 @@ func (p *Player) run(code string, set, era int) (wrong []lang.Mistake, at float6
 
 // within is what f gives, or ErrHung if it takes longer than the limit.
 // What still runs then is left to end by itself: the language it asks is
-// let go.
-func within[T any](limit time.Duration, f func() (T, error)) (T, error) {
+// let go. So it is where done is closed, which is the Player's end: nobody waits
+// for a language then.
+func within[T any](done <-chan struct{}, limit time.Duration, f func() (T, error)) (T, error) {
 	type answer struct {
 		v   T
 		err error
@@ -407,9 +417,10 @@ func within[T any](limit time.Duration, f func() (T, error)) (T, error) {
 	case a := <-got:
 		return a.v, a.err
 	case <-t.C:
-		var none T
-		return none, ErrHung
+	case <-done:
 	}
+	var none T
+	return none, ErrHung
 }
 
 func (p *Player) now() float64 { return float64(p.clock) / p.rate }
@@ -428,6 +439,7 @@ var errBegunAgain = errors.New("ahead: begun again")
 func (p *Player) Update(code string) error {
 	p.mu.Lock()
 	set, era := p.set, p.era
+	p.long = runner.Longer(len(code))
 	if code == "" {
 		p.holdTo = time.Time{}
 	} else if p.code == "" {
@@ -545,6 +557,14 @@ func (p *Player) Unheard(unheard bool) {
 	}
 }
 
+// waits is how long a block waits for its notes, and for its sound. p.mu is held.
+func (p *Player) waits() time.Duration {
+	if p.unheard == 0 {
+		return p.o.Wait
+	}
+	return max(p.o.Wait, p.unheard+2*p.long)
+}
+
 // WaitForBar is taken and not used: when a change of the set is heard is
 // the language's own to say (lang.BarWaiter).
 func (p *Player) WaitForBar(bool) error { return nil }
@@ -656,7 +676,7 @@ func (p *Player) askOnce() (more bool) {
 	p.mu.Lock()
 	want = max(p.now()+p.o.Ahead, p.need+past)
 	idle = p.closed || p.stopped || p.code == "" || p.upTo >= want || len(p.queue) >= Kept
-	room, era := Kept-len(p.queue), p.era
+	room, era, limit := Kept-len(p.queue), p.era, p.o.Limit+p.long
 	p.mu.Unlock()
 	if idle {
 		return false
@@ -665,7 +685,7 @@ func (p *Player) askOnce() (more bool) {
 	if np == nil {
 		return false
 	}
-	given, err := within(p.o.Limit, func() (lang.Given, error) { return np.Until(want, room) })
+	given, err := within(p.done, limit, func() (lang.Given, error) { return np.Until(want, room) })
 	p.mu.Lock()
 	if p.era != era { // told to forget it all meanwhile: these are of before
 		p.mu.Unlock()
@@ -702,9 +722,20 @@ func (p *Player) askOnce() (more bool) {
 		p.said = append(p.said, lang.Event{At: p.now(), Kind: lang.EventMistake,
 			Text: "the language cannot keep up with this set, so its notes come too late to be heard: it asks for more than there is time to work out. Have its loops do less, and run it again"})
 	}
-	upTo := p.upTo
+	upTo, unheard := p.upTo, p.unheard
+	var struck []string // of the person's own, for a file, which waits for them
+	if unheard > 0 {
+		for _, ev := range sounded {
+			if p.theirs[ev.Drum] && !slices.Contains(struck, ev.Drum) {
+				struck = append(struck, ev.Drum)
+			}
+		}
+	}
 	p.came.Broadcast()
 	p.mu.Unlock()
+	if len(struck) > 0 {
+		p.src.(Keeper).Ready(struck, unheard)
+	}
 	p.give(sounded, upTo, era)
 	return short && given.UpTo > 0 && len(given.Events) > 0
 }
@@ -715,6 +746,10 @@ func (p *Player) askOnce() (more bool) {
 // call is held.
 func (p *Player) failed(why error) {
 	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return
+	}
 	p.counts.Hung++
 	p.hung++
 	p.hungAt = time.Now()
@@ -743,7 +778,7 @@ func (p *Player) failed(why error) {
 	at = max(p.now(), p.upTo) // what it had given is played: it goes on from there
 	p.mu.Unlock()
 	run := p.named(lang.Run{Code: code, At: at, Tempo: tempo})
-	within(p.o.Limit, func() ([]lang.Mistake, error) { return np.Run(run) }) // if this hangs too, the next asking finds it
+	within(p.done, p.o.Limit+runner.Longer(len(code)), func() ([]lang.Mistake, error) { return np.Run(run) }) // if this hangs too, the next asking finds it
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.era != era { // told to begin again meanwhile
@@ -772,7 +807,7 @@ func leftOut(n int) string {
 // source has made of those that are its.
 func (p *Player) Render(frames int) (lang.Block, error) {
 	p.mu.Lock()
-	from, wait := p.clock-p.base, max(p.o.Wait, p.unheard)
+	from, wait := p.clock-p.base, p.waits()
 	blk, err := p.notes(frames)
 	p.mu.Unlock()
 	if err == nil && blk.Sound == nil {
@@ -792,7 +827,7 @@ func (p *Player) notes(frames int) (lang.Block, error) {
 	p.need = to
 	if (p.code != "" || p.next != nil || p.taking) && (p.upTo < to || !p.holdTo.IsZero()) && !p.stopped {
 		p.nudge()
-		if wait := max(p.o.Wait, p.unheard); wait > 0 {
+		if wait := p.waits(); wait > 0 {
 			until := time.Now().Add(wait)
 			stop := time.AfterFunc(wait, func() {
 				p.mu.Lock()
@@ -921,7 +956,7 @@ func (p *Player) Came(c lang.Came) error {
 	if np == nil {
 		return ErrHung
 	}
-	_, err := within(p.o.Limit, func() (struct{}, error) { return struct{}{}, np.Came(c) })
+	_, err := within(p.done, p.o.Limit, func() (struct{}, error) { return struct{}{}, np.Came(c) })
 	return err
 }
 

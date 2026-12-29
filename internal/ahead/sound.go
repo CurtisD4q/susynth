@@ -48,6 +48,16 @@ type Named interface {
 	Names() (voices, samples []string)
 }
 
+// Keeper is a Source that sounds samples of the person's own too, once it has them.
+type Keeper interface {
+	// Own tells it which there are now, as a set is run, and gives those it sounds: the
+	// rest are the program's. One whose file has changed is read again, and it waits for none.
+	Own(names []string) map[string]bool
+	// Ready has it get samples that a set names, or strikes. It waits at most wait until it has
+	// them, and with 0 not at all.
+	Ready(names []string, wait time.Duration)
+}
+
 // silentSaid is how many blocks of the voices' sound are missed before that is
 // said: a set that starts, or changes, may miss a few.
 const silentSaid = 10
@@ -69,8 +79,21 @@ func (p *Player) named(r lang.Run) lang.Run {
 	for _, n := range own {
 		p.mine[n] = true
 	}
+	unheard := p.unheard
 	p.mu.Unlock()
+	if k, ok := p.src.(Keeper); ok {
+		theirs := k.Own(own)
+		p.mu.Lock()
+		p.theirs = theirs
+		p.mu.Unlock()
+		if len(theirs) > 0 && p.o.Uses != nil && r.Code != "" {
+			k.Ready(p.o.Uses(r.Code), unheard)
+		}
+	}
 	r.Samples = own
+	if p.o.Lengths != nil && len(own) > 0 {
+		r.Lengths = p.o.Lengths(own)
+	}
 	if n, ok := p.src.(Named); ok {
 		voices, samples := n.Names()
 		r.Voices, r.Samples = voices, slices.Concat(own, samples)
@@ -79,10 +102,14 @@ func (p *Player) named(r lang.Run) lang.Run {
 }
 
 // sounds reports whether a note is the source's to sound. One that names a
-// sample of the person's own is not: that is the one they mean. p.mu is held.
+// sample of the person's own is the one they mean, and the source's only where it sounds
+// those too (Keeper). p.mu is held.
 func (p *Player) sounds(ev lang.Event) bool {
-	if ev.Kind != lang.EventNote || ev.Drum != "" && p.mine[ev.Drum] {
+	if ev.Kind != lang.EventNote {
 		return false
+	}
+	if ev.Drum != "" && p.mine[ev.Drum] {
+		return p.theirs[ev.Drum]
 	}
 	if p.src == nil { // it did not open: the note is silent, and nothing stands in for it
 		return p.noSrc != nil
@@ -135,9 +162,9 @@ func (p *Player) endAll() {
 }
 
 // dry says that a note goes by the effect that it is in, once for its line: a
-// sample of the person's own is sounded here, and not by the source. p.mu is held.
+// sample of the person's own that the source does not sound is sounded here. p.mu is held.
 func (p *Player) dry(ev lang.Event) {
-	if ev.Kind != lang.EventNote || ev.Into == 0 || p.src == nil || !p.mine[ev.Drum] || p.dried[ev.Line] || len(p.said) >= saidKept {
+	if ev.Kind != lang.EventNote || ev.Into == 0 || p.src == nil || !p.mine[ev.Drum] || p.theirs[ev.Drum] || p.dried[ev.Line] || len(p.said) >= saidKept {
 		return
 	}
 	if p.dried == nil {
