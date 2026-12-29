@@ -138,8 +138,13 @@ func all(t *testing.T, program string) []string {
 	if err := v.Hand("mine", &voicehelp.Sound{Rate: 48000, Left: make([]float32, 480)}, func(err error) { taken <- err }); err != nil {
 		t.Fatal(err)
 	}
-	if err := <-taken; err != nil {
-		t.Error(err)
+	select {
+	case err := <-taken:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("susynth does not hear that its sample was taken")
 	}
 	v.LetGo("mine")
 	p.Restart(4800)
