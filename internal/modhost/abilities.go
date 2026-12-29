@@ -34,7 +34,7 @@ const (
 var abilities = []string{
 	modwire.CanCheck, modwire.CanWrite, modwire.CanCatalog, modwire.CanShelf, modwire.CanFXNames, modwire.CanSite, modwire.CanVary,
 	modwire.CanSteps, modwire.CanNotes, modwire.CanTakes, modwire.CanParts, modwire.CanSolo, modwire.CanExample, modwire.CanStart, modwire.CanDrums, modwire.CanHelp, modwire.CanPlanDrums,
-	modwire.CanConduct, modwire.CanExpand, modwire.CanTell, modwire.CanSets,
+	modwire.CanConduct, modwire.CanExpand, modwire.CanTell, modwire.CanSets, modwire.CanTakesFX,
 }
 
 // told are the answers kept. A reader gives the same answer to the same
@@ -210,6 +210,30 @@ func oneLine(s string) string {
 	}, s)
 }
 
+// effectTaker is a Reader that answers lang.EffectTaker.
+type effectTaker struct{ *Reader }
+
+// TakesEffects gives an answer for each name, in order: of one the module says
+// nothing of, that it is taken, as it is of an effect that nobody was asked about.
+func (t effectTaker) TakesEffects(names []string) []lang.Taken {
+	out := make([]lang.Taken, len(names))
+	for i, n := range names {
+		out[i] = lang.Taken{Name: n, Taken: true}
+	}
+	a, err := t.once(modwire.Question{Ask: modwire.AskTakesFX, Names: names})
+	if err != nil {
+		return out
+	}
+	for _, x := range a.Taken {
+		if i := slices.Index(names, x.Name); i >= 0 {
+			if out[i].Taken = x.Taken; !x.Taken {
+				out[i].Instead = oneLine(plainText(x.Instead))
+			}
+		}
+	}
+	return out
+}
+
 // starter is a Reader that answers lang.Starter. A starter set is a
 // whole song, and may be larger than an example: it is kept to code of
 // up to maxStarter bytes, and its name to a plain one (where it is
@@ -372,6 +396,8 @@ func (r *Reader) Abilities() []any {
 			out = append(out, shelf{r})
 		case modwire.CanFXNames:
 			out = append(out, fxNamer{r})
+		case modwire.CanTakesFX:
+			out = append(out, effectTaker{r})
 		case modwire.CanPlanDrums:
 			out = append(out, planDrummer{r})
 		case modwire.CanSite:

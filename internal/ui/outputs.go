@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,6 +29,33 @@ func openOSC(addr string) (engine.Output, error) {
 		return nil, err
 	}
 	return o, nil
+}
+
+// setsAddr is an address that sets may send OSC to: a number, as no name is looked up for a set.
+func setsAddr(s string) (netip.Addr, error) {
+	at, err := netip.ParseAddr(s)
+	if err != nil || at.IsUnspecified() || at.IsMulticast() {
+		return netip.Addr{}, fmt.Errorf("%q is no address of a computer: use its number, e.g. 192.168.1.20", s)
+	}
+	return at, nil
+}
+
+// Where the OSC of sets may go (config.OSCSets); "" is nowhere.
+const oscHere, oscAddress = "here", "address"
+
+// openSets is the output for what sets send themselves: it sends their OSC, and says what
+// of it, or of their MIDI, goes nowhere.
+func (a *App) openSets() engine.Output {
+	allowed := netip.Addr{}
+	if a.cfg.OSCSets == oscAddress {
+		allowed, _ = setsAddr(a.cfg.OSCSetsTo)
+	}
+	seq := a.seq
+	return osc.OpenSets(osc.Rules{On: a.cfg.OSCSets == oscHere || a.cfg.OSCSets == oscAddress, Allowed: allowed, Ports: []int{a.cfg.OSCInPort}, MIDI: a.cfg.MidiDev != "", Say: func(line int, text string) {
+		if seq != nil {
+			seq.SayAt(line, text, true)
+		}
+	}})
 }
 
 // applyOSCIn starts, moves or stops the OSC listener to match the

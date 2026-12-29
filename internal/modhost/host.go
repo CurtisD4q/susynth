@@ -46,7 +46,7 @@ import (
 // Options are what a reader is opened with.
 type Options struct {
 	CacheDir string        // a folder for the reader compiled to machine code; "": none
-	Start    time.Duration // how long it may take to load; 0: a minute
+	Start    time.Duration // how long it may take to be made ready, which its first time compiles it; 0: twenty minutes
 	Answer   time.Duration // how long it may take to answer; 0: ten seconds
 	// Checked says that the module was read this moment, and every file of
 	// it checked (modules.Read, modules.List): Open does not do it again.
@@ -61,13 +61,26 @@ type Options struct {
 
 func (o Options) bounded() Options {
 	if o.Start <= 0 {
-		o.Start = time.Minute
+		o.Start = compiles
 	}
 	if o.Answer <= 0 {
 		o.Answer = 10 * time.Second
 	}
 	return o
 }
+
+// compiles is how long a module's file may take to be compiled and started. It is
+// long, as nothing of what a cut off compiling has done is kept: on a slow or a busy
+// computer, one that is given too little never gets there, however often it is tried.
+// A file that is ready starts in far less (starts), or it hangs.
+const (
+	compiles = 20 * time.Minute
+	starts   = 2 * time.Minute
+)
+
+// ErrSlow is in the error of a module that was not ready in time: it may be the next
+// time, as nothing is known to be wrong with it.
+var ErrSlow = errors.New("this computer may be slow, or busy with something else: it is tried again the next time")
 
 // The bounds on a reader.
 const (
@@ -291,7 +304,7 @@ func OpenRole(ctx context.Context, m modules.Module, role string, o Options) (*R
 
 // introduced has what was just started say what it is and what it can do.
 func (r *Reader) introduced(m modules.Manifest, reader bool) error {
-	a, err := r.ask(modwire.Question{Ask: modwire.AskDescribe})
+	a, err := r.ask(modwire.Question{Ask: modwire.AskDescribe, Interface: modwire.Interface, Knows: modwire.Knows()})
 	switch {
 	case err != nil:
 		return err
@@ -371,10 +384,14 @@ func (c *compiled) run(name string) (guest, error) {
 	defer c.cancel()
 	g := sandboxed{rt: c.rt}
 	g.asked, g.over = context.WithCancel(context.Background())
+	in, done := context.WithTimeout(c.in, starts)
+	defer done()
 	fail := func(err error) (guest, error) {
 		g.rt.Close(context.Background())
-		if c.in.Err() != nil && c.outer.Err() == nil {
-			err = fmt.Errorf("it did not start in %v", c.limit)
+		if c.outer.Err() == nil && c.in.Err() != nil {
+			err = fmt.Errorf("it was not ready in %v: %w", c.limit, ErrSlow)
+		} else if c.outer.Err() == nil && in.Err() != nil {
+			err = fmt.Errorf("it did not start in %v", min(c.limit, starts))
 		}
 		return nil, firstLine(err)
 	}
@@ -385,7 +402,7 @@ func (c *compiled) run(name string) (guest, error) {
 	// a clock, which a language's runtime needs to run at all
 	mc := wazero.NewModuleConfig().WithName(name).WithStartFunctions("_initialize").WithSysNanotime().WithSysWalltime()
 	var err error
-	if g.mod, err = g.rt.InstantiateModule(c.in, c.mod, mc); err != nil {
+	if g.mod, err = g.rt.InstantiateModule(in, c.mod, mc); err != nil {
 		return fail(err)
 	}
 	if g.mod.ExportedFunction("_initialize") == nil {

@@ -9,6 +9,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/fx"
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
@@ -157,4 +158,59 @@ func TestASetPlaysWithoutItsOptionalEffects(t *testing.T) {
 	if got := Without(main.Reader(), strings.Replace(code, ": optional", ": optionally", 1)); got != "" {
 		t.Errorf("another line is taken for it: %q", got)
 	}
+}
+
+// Of an effect that the language would refuse with every module here, no module
+// is said to bring it: what the language has to say of it is said instead.
+func TestAnEffectThatIsTheLanguagesOwnIsNoModules(t *testing.T) {
+	old, oldNames := engine.UseEffects(fx.Join(synth.Routing{})), songmodel.EffectNames
+	songmodel.EffectNames = func() []string { return modules.EffectNames(engine.EffectNames()) }
+	t.Cleanup(func() { engine.UseEffects(old); songmodel.EffectNames = oldNames })
+	const code = "// bus b lpf\n// a sends 0.3 to b\n// a through hpf\na: sin 440 >> mul 0.1\n"
+	if got := Missing(main.Reader(), code); len(got) != 0 {
+		t.Errorf("said to be a module's: %+v", got)
+	}
+	var said string
+	notes, err := Render(engine.New(), testCache, code, 0.2, func([]float32) error { return nil })
+	for _, n := range notes {
+		said += n.Kind + ": " + n.Text + "\n"
+	}
+	if err != nil || !strings.Contains(said, "lpf is Glicol's own node") || strings.Contains(said, "module") {
+		t.Errorf("%v, says:\n%s", err, said)
+	}
+	if got := Missing(main.Reader(), "// bus c reverb\n"+code); len(got) != 1 || !strings.Contains(got[0].Text, "the sonicpi module brings") {
+		t.Errorf("one that a module does bring: %+v", got)
+	}
+}
+
+// An effect that the language has something of its own for is not said to be missing:
+// with the module that brings it the set would be refused all the same. The checker
+// says what is wrong, with the module and without it.
+func TestAnEffectTheLanguageWouldRefuse(t *testing.T) {
+	main := mainLanguage()
+	old, oldNames := engine.UseEffects(fx.Join(synth.Routing{})), songmodel.EffectNames
+	songmodel.EffectNames = func() []string { return modules.EffectNames(engine.EffectNames()) }
+	t.Cleanup(func() { engine.UseEffects(old); songmodel.EffectNames = oldNames })
+	got := Missing(main.Reader(), "// bus a reverb\n// bus b ixi_techno\n// bus c nbpf\nk: seq 60 >> bd 0.2\n")
+	if len(got) != 1 || got[0].Line != 1 {
+		t.Errorf("missing: %+v", got)
+	}
+	for name, want := range map[string]bool{"reverb": false, "ixi_techno": true} {
+		if refuses(main.Reader(), name) != want {
+			t.Errorf("%s: refused %v", name, !want)
+		}
+		if refuses(taker{main.Reader()}, name) == want {
+			t.Errorf("%s: a language that is asked is not listened to", name)
+		}
+	}
+}
+
+// taker is a language that takes ixi_techno, and no reverb.
+type taker struct{ lang.Reader }
+
+func (taker) TakesEffects(names []string) (out []lang.Taken) {
+	for _, n := range names {
+		out = append(out, lang.Taken{Name: n, Taken: n != "reverb"})
+	}
+	return out
 }

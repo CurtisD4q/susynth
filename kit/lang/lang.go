@@ -41,6 +41,7 @@
 package lang
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -63,32 +64,54 @@ const (
 
 // Description is what a language says of itself, once.
 type Description struct {
-	Name     string // one lower-case word: glicol
-	Kind     Kind
-	Version  string   // the version that plays a set that names none
-	Versions []string // every version a set can ask for; none: only Version
+	Name     string   `json:"name"` // one lower-case word: glicol
+	Kind     Kind     `json:"kind"`
+	Version  string   `json:"version"`  // the version that plays a set that names none
+	Versions []string `json:"versions"` // every version a set can ask for; none: only Version
 	// Extensions are the endings of its files, each with its dot (.glicol):
 	// a set's language is chosen by them.
-	Extensions []string
-	// CommentMark starts a comment that runs to its line's end (//, #, --).
-	CommentMark string
+	Extensions []string `json:"extensions"`
+	// CommentMark starts a comment that runs to its line's end (//, #, --). A
+	// language that has none of these does not fit: the program writes such lines.
+	CommentMark string `json:"comment_mark"`
 	// PartWord is what it calls a part (chain, loop), for what is said to
 	// the person of a set in it.
-	PartWord string
+	PartWord string `json:"part_word"`
 	// Title is its name as it is written for a person (Glicol, Sonic Pi).
 	// None: Name serves.
-	Title string
+	Title string `json:"title"`
 	// NotesWord is what it calls the place a part's notes are written
 	// (seq), when it has a word for one. None: the program says "notes".
-	NotesWord string
+	NotesWord string `json:"notes_word"`
 	// Groups are the groups its own sounds are listed in (Word.Group, a
 	// Catalog's Entry.Group), in the order to show them, each with a line
 	// about it. A group it does not name is shown after these, with none.
-	Groups []Group
+	Groups []Group `json:"groups"`
 	// MinTempo and MaxTempo are the tempos it can play, in beats a minute.
-	MinTempo, MaxTempo float64
-	Words              []Word   // what the editor completes and explains
-	Cannot             []string // what it cannot do, said for the person
+	MinTempo float64  `json:"min_tempo"`
+	MaxTempo float64  `json:"max_tempo"`
+	Words    []Word   `json:"words"`  // what the editor completes and explains
+	Cannot   []string `json:"cannot"` // what it cannot do, said for the person
+}
+
+// UnmarshalJSON reads a Description as modules before interface 1 wrote it too:
+// CommentMark, where it is comment_mark now. What has one word in its name is read
+// in capitals and in small letters by encoding/json itself.
+func (d *Description) UnmarshalJSON(b []byte) error {
+	type plain Description // with none of its methods
+	var was struct {
+		CommentMark, PartWord, NotesWord string
+		MinTempo, MaxTempo               float64
+	}
+	if err := json.Unmarshal(b, &was); err != nil {
+		return err
+	}
+	p := plain{CommentMark: was.CommentMark, PartWord: was.PartWord, NotesWord: was.NotesWord, MinTempo: was.MinTempo, MaxTempo: was.MaxTempo}
+	if err := json.Unmarshal(b, &p); err != nil {
+		return err
+	}
+	*d = Description(p)
+	return nil
 }
 
 // Titled is its name for a person: Title, or Name when it gives none.
@@ -100,36 +123,44 @@ func (d Description) Titled() string {
 }
 
 // Group is a group of a language's sounds, and a line about it.
-type Group struct{ Name, About string }
+type Group struct {
+	Name  string `json:"name"`
+	About string `json:"about"`
+}
 
 // Word is a word of the language: what is typed, the group the Sounds page
 // lists it in, and a line about it.
-type Word struct{ Text, Group, About string }
+type Word struct {
+	Text  string `json:"text"`
+	Group string `json:"group"`
+	About string `json:"about"`
+}
 
 // Reading is what a set's text says, as far as its language knows.
 type Reading struct {
-	Parts    []Part
-	Comments []Comment
-	Tempo    float64  // the tempo the code itself sets; 0: it sets none
-	Samples  []string // the samples it names, each once, in order
-	Input    bool     // it plays the audio input
-	Mistakes []Mistake
+	Parts    []Part    `json:"parts"`
+	Comments []Comment `json:"comments"`
+	Tempo    float64   `json:"tempo"`   // the tempo the code itself sets; 0: it sets none
+	Samples  []string  `json:"samples"` // the samples it names, each once, in order
+	Input    bool      `json:"input"`   // it plays the audio input
+	Mistakes []Mistake `json:"mistakes"`
 }
 
 // Part is one voice of a set, by whatever name its language has for one (a
 // chain in Glicol, a live_loop in Sonic Pi): its name and its lines, from
 // 1. Heard is whether it reaches the output, and so has a track.
 type Part struct {
-	Name        string
-	First, Last int
-	Heard       bool
+	Name  string `json:"name"`
+	First int    `json:"first"`
+	Last  int    `json:"last"`
+	Heard bool   `json:"heard"`
 }
 
 // Comment is a comment with a line to itself: its line, from 1, and what
 // it says after its mark.
 type Comment struct {
-	Line int
-	Text string
+	Line int    `json:"line"`
+	Text string `json:"text"`
 }
 
 // Mistake is something wrong in the text: its line, from 1 (0: the whole
@@ -138,10 +169,12 @@ type Comment struct {
 // of the set's: it names a sound of the language's own that is left out here,
 // and not one that nobody has. A check warns of it, and the set passes.
 type Mistake struct {
-	Line, From, To int
-	Text           string
-	Warning        bool
-	Absent         bool `json:",omitempty"`
+	Line    int    `json:"line"`
+	From    int    `json:"from"`
+	To      int    `json:"to"`
+	Text    string `json:"text"`
+	Warning bool   `json:"warning"`
+	Absent  bool   `json:"absent,omitempty"`
 }
 
 // Reader is the half of a language that reads text. Read is asked often,
@@ -188,8 +221,9 @@ const Near = 0.01
 // Lines takes lines out. A change is given as Edits, and not as the whole
 // new text, so that the editor keeps its cursor and one undo.
 type Edit struct {
-	First, Last int
-	Lines       []string
+	First int      `json:"first"`
+	Last  int      `json:"last"`
+	Lines []string `json:"lines"`
 }
 
 // Apply is code with edits made. Edits are in any order and must not
@@ -301,6 +335,13 @@ type Block struct {
 	Parts []string
 	Sound [][]float32
 	Notes []Note
+	Sent  []Sent // what the parts send out of the program, in order
+}
+
+// Sent is a message a part sends (EventMIDI, EventOSC), and the frame of the block it goes on.
+type Sent struct {
+	Frame int
+	Event Event
 }
 
 // Note is a note a part played: the frame of the block it starts on, its

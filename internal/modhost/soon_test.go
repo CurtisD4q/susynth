@@ -143,7 +143,7 @@ func TestAReaderGotReadyKeepsItsTime(t *testing.T) {
 	if err == nil {
 		r.Close()
 		t.Error("a reader ran past the time it had to start")
-	} else if !strings.Contains(err.Error(), "did not start in 1ns") {
+	} else if !strings.Contains(err.Error(), "was not ready in 1ns") {
 		t.Errorf("a reader that was too long about it: %v", err)
 	}
 }
