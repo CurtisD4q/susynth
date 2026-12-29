@@ -51,7 +51,7 @@ type Note struct {
 	First  int  // ran: first and last line of the code
 	Last   int
 	RunID  int
-	When   string // ran: "bar" when the change waits for one
+	When   string // ran: OnBar when the change waits for one, OnOwn when it is the language's to say
 
 	absent string // the sample there is none of, where that is all that is wrong
 }
@@ -69,6 +69,9 @@ const (
 	// they mean OnNow.
 	OnBeat = "beat"
 	OnPass = "pass"
+
+	// OnOwn is when the set's language takes the change: one that gives its notes itself.
+	OnOwn = "own"
 )
 
 // Seq gives code to Glicol and its sound to the engine.
@@ -1245,6 +1248,11 @@ func (s *Seq) runHeld(id, set int, x scripted) {
 		}
 	}
 	if !quiet {
+		if was && runner.GivesNotes(s.in().Runner) {
+			if waits = OnOwn; other { // it begins, and changes nothing
+				waits = ""
+			}
+		}
 		s.note(Note{Kind: "ran", First: 1, Last: lineBack(back, last), RunID: id, When: waits})
 	}
 }

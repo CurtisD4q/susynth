@@ -122,6 +122,12 @@ func (a *App) nudge(dir int, big bool) {
 
 // heardWhen says when a change will be heard.
 func (a *App) heardWhen() string {
+	if a.changesItself() {
+		if a.partWord() == "loop" {
+			return "from each loop's next round"
+		}
+		return a.w("as {Lang} takes it")
+	}
 	if a.seq.ChangeOn() == "now" {
 		return "at once"
 	}
