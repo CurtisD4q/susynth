@@ -1,0 +1,4 @@
+# The sets that cannot sound as they did in the release before this one, for
+# final-check.sh: the set as that names it, and why. A set that sounds other than
+# it did and is not here fails the check, and so does one that is here and sounds
+# the same. The next release begins with an empty list.
