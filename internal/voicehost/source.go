@@ -100,18 +100,23 @@ func (s *source) slot(part string) int {
 	if i, ok := s.slots[part]; ok {
 		return i
 	}
-	used, now := [voicehelp.Slots]bool{}, view{p: s.p, slots: s.slots, last: s.last}
-	for p, i := range s.slots {
-		if now.rings(p, s.at.Load()) {
+	// one that nobody has had comes first. A part that is silent keeps its own while
+	// there is another: an effect in it may sound on, too low to be said to, and
+	// when it is over is not to go by when a note happened to be given
+	now := view{p: s.p, slots: s.slots, last: s.last}
+	for turn := range 2 {
+		used := [voicehelp.Slots]bool{}
+		for _, i := range s.slots {
 			used[i] = true
-		} else {
-			delete(s.slots, p) // it is over, and gets one again with its next note
 		}
-	}
-	for i, u := range used {
-		if !u {
+		if i := slices.Index(used[:], false); i >= 0 {
 			s.slots[part] = i
 			return i
+		}
+		for p := range s.slots {
+			if turn == 0 && !now.rings(p, s.at.Load()) {
+				delete(s.slots, p) // it is over, and gets one again with its next note
+			}
 		}
 	}
 	if !s.full {
@@ -185,7 +190,10 @@ func (s *source) Give(notes []lang.Event, upTo float64) {
 		}
 	}
 	if names := struck(given); len(names) > 0 {
-		s.h.own.ready(s.h.now(), names)
+		s.h.own.ready(s.h.now(), names, true)
+		if none := s.h.own.silent(names); none != nil {
+			given = slices.DeleteFunc(given, func(n voicehelp.Note) bool { return n.Own && none[n.Drum] })
+		}
 	}
 	if p != nil {
 		s.give(p, given, upTo)
@@ -238,7 +246,7 @@ func (s *source) open(l *voicehelp.Line) {
 	s.show()
 	s.mu.Unlock()
 	s.gone(at)
-	s.h.own.ready(l, struck(s.notes)) // one that was started again has none of them
+	s.h.own.ready(l, struck(s.notes), true) // one that was started again has none of them
 	s.give(p, slices.Concat(s.opened(), s.notes), s.till)
 }
 

@@ -1,6 +1,7 @@
 package plughost
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -59,15 +60,21 @@ type Buses struct {
 	// Says is what it has to say of one it does not take, "" for nothing
 	// but that there is none of that name. nil is nothing of any.
 	Says func(name string) string
+	// Here are the effects that can be made here, nil where that is not
+	// known. A language takes those of a module that is not added too, for the
+	// set to be told which module that is.
+	Here []string
 }
 
-// Ask asks the language in what it says of the effects of a bus.
-func Ask(in lang.Reader) Buses {
+// Ask asks the language in what it says of the effects of a bus. here are the
+// effects that can be made here (engine.EffectNames).
+func Ask(in lang.Reader, here []string) Buses {
+	b := Buses{Here: append([]string{}, here...)}
 	fx, ok := lang.As[lang.FXNamer](in)
 	if !ok {
-		return Buses{}
+		return b
 	}
-	b := Buses{Takes: append([]string{}, fx.FXNames()...)}
+	b.Takes = append([]string{}, fx.FXNames()...)
 	c, ok := in.(lang.Checker)
 	if !ok {
 		return b
@@ -116,16 +123,25 @@ func BusHas(name string, effects []string, bus Buses) string {
 	first, options, _ := strings.Cut(key(name), " ")
 	for _, e := range effects {
 		if key(e) == first {
+			lacks := func() string {
+				if k, ok := modules.BringsEffect(e); ok && bus.Here != nil && !slices.Contains(bus.Here, e) {
+					return "it is an effect the " + k.Name + " module brings, and that module's effects are not here (susynth modules add; " + k.Source + ")"
+				}
+				return ""
+			}
 			if bus.Takes != nil && !slices.Contains(bus.Takes, e) {
 				if bus.Says != nil {
 					if own := bus.Says(e); own != "" {
 						return own
 					}
 				}
-				if k, ok := modules.BringsEffect(e); ok && len(bus.Takes) == 0 {
-					return "it is an effect the " + k.Name + " module brings, and that module's effects are not here (susynth modules add; " + k.Source + ")"
+				if len(bus.Takes) == 0 {
+					return cmp.Or(lacks(), noEffect)
 				}
 				return noEffect
+			}
+			if why := lacks(); why != "" {
+				return why
 			}
 			return strings.TrimSpace("it is no plug-in, and a bus has it without the word through: {//} bus NAME " + e + " " + options)
 		}
