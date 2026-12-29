@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 
 	"github.com/CurtisD4q/susynth/internal/runner"
@@ -42,6 +43,18 @@ func Scripted(l runner.Runner, code string) (out, lost string) {
 		}
 	}
 	return out, lost
+}
+
+// script is one of a set's scripts, as glicol.org finds them.
+var script = regexp.MustCompile(`(?s)##.*?#`)
+
+// Unscripted is code without the text of its scripts, for whoever asks what a set names while it is not known
+// what they write: a name in a script's own text may be a piece of one that it puts together.
+func Unscripted(l runner.Runner, code string) string {
+	if l == nil || !runner.HasPrograms(l, code) {
+		return code
+	}
+	return script.ReplaceAllString(code, "")
 }
 
 // Written is code as its JavaScript writes it, where that writes parts or
