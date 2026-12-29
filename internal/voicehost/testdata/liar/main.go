@@ -1,6 +1,6 @@
 // Command liar is a helper that does not keep to what it is asked: it says that it
 // has made sound of another era than the one there is, over and over, and cuts
-// the memory it shares with susynth short.
+// the memory it shares with susynth short. A sample that it is handed it says nothing of.
 package main
 
 import (
@@ -21,7 +21,7 @@ func main() {
 		f := strings.Split(in.Text(), "\t")
 		switch f[0] {
 		case "names":
-			fmt.Println("names\t{\"voices\":[\"bell\"]}")
+			fmt.Println("names\t{\"voices\":[\"bell\"],\"own\":true}")
 		case "open":
 			file, err := os.OpenFile(f[3], os.O_RDWR, 0)
 			if err != nil {

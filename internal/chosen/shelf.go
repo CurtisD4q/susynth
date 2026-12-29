@@ -253,7 +253,7 @@ func (l *Language) beside(m modules.Module) error {
 		l.cannot = fmt.Errorf("%w: its sets can be read, and not played", err)
 		return nil
 	}
-	o := ahead.Options{Limit: answers, Samples: synth.SampleNames}
+	o := ahead.Options{Limit: answers, Samples: synth.SampleNames, Lengths: synth.SampleLengths}
 	if m.Voices { // in one more helper, which is started when a set first plays
 		l.voices = voicehost.Of(m, note)
 		o.Sound = l.voices.Open

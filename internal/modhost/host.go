@@ -30,6 +30,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/CurtisD4q/susynth/internal/runner"
 	"github.com/CurtisD4q/susynth/internal/wasmcache"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -80,7 +81,8 @@ const (
 // (lang.Checker, lang.PartWriter, lang.Catalog and the rest).
 type Reader struct {
 	name string
-	wait time.Duration
+	wait time.Duration // how long it may take to answer, but for a long set (runner.Longer)
+	ran  int           // how long the set is that it was last run with, in bytes; mu's
 
 	// for Close, which does not wait for mu, held over a question: what is
 	// asked, or was last, and that nothing more is to be
@@ -505,7 +507,10 @@ func (r *Reader) ask(q modwire.Question) (modwire.Answer, error) {
 		r.guest.quit()
 	}
 	r.now.Unlock()
-	out, err := r.guest.answer(b, r.wait)
+	if q.Ask == modwire.AskRun { // the first notes of a long set take longer too: Ruby, say, compiles it then
+		r.ran = len(q.Code)
+	}
+	out, err := r.guest.answer(b, r.wait+runner.Longer(max(len(q.Code), r.ran)))
 	if err != nil {
 		return stop(err)
 	}

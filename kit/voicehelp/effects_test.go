@@ -36,6 +36,7 @@ type toy struct {
 	frames int
 	at     int64
 	line   []float32
+	sum    [2]float32
 }
 
 func (f *toy) Change(options []lang.Option) {
@@ -69,6 +70,11 @@ func (f *toy) Process(x []float32) {
 	case "cuts": // the first frame of each block it is given
 		clear(x)
 		x[0], x[1] = 1, -1
+	case "sums": // all that has played into it
+		for i := range x {
+			f.sum[i%2] += x[i]
+			x[i] = f.sum[i%2]
+		}
 	case "ramp":
 		for i := 0; i < len(x); i += 2 {
 			x[i], x[i+1] = float32(f.at), -float32(f.at)
@@ -187,6 +193,40 @@ func TestAnEffectIsCutTheSameEachTime(t *testing.T) {
 	}
 }
 
+// An effect that has ended is kept for as long as one in it is open: a note may play
+// into that yet, whether it has been given by then or not.
+func TestAnEffectIsKeptForTheOnesInIt(t *testing.T) {
+	l, _ := talk(t, &fxSteps{})
+	given := []Note{
+		effect(1, 0, 0, "sums"),
+		effect(2, 1, 0, "times"),
+		effect(3, 2, 0, "times"),
+		into(1, 10, 0, 100, 2, 0.25),
+		ends(1, 200),
+		ends(2, 300),
+		into(3, 11, 0, 20000, 2, 0.25),
+		ends(3, 20100),
+	}
+	var ways [2][]float32
+	for way := range ways {
+		p := open(t, l)
+		if way == 0 {
+			p.Give(given, 1)
+			ways[way] = heard(t, p, 0, 24000, 480, 0)[0]
+			continue
+		}
+		p.Give(given[:6], given[6].At)
+		first := heard(t, p, 0, 14400, 480, 0)[0]
+		p.Give(given[6:], 1)
+		ways[way] = append(first, heard(t, p, 14400, 9600, 480, 0)[0]...)
+	}
+	if !slices.Equal(ways[0], ways[1]) {
+		a, x := edges(ways[0])
+		b, y := edges(ways[1])
+		t.Errorf("given at once it changes at %v to %v, and in two pieces at %v to %v", a, x, b, y)
+	}
+}
+
 // A part's own of an effect is made where the effect has got to, and as it has been
 // changed; and it says how long it may be heard.
 func TestAnEffectIsWhereItHasGotTo(t *testing.T) {
@@ -282,6 +322,65 @@ func TestEffectsThatGoWrong(t *testing.T) {
 	}
 	if text := said(p, 1); len(text) != 1 || !strings.Contains(text[0], "times is not heard") {
 		t.Errorf("it says %q", text)
+	}
+}
+
+// sized is fxSteps of which only so many have room, and that take unlike times to make.
+type sized struct {
+	fxSteps
+	most int64
+}
+
+func (s *sized) Open(int) Voices { return s }
+
+func (s *sized) Holds(lang.Event) int64 { return 1 << 20 }
+
+func (s *sized) Most() (int64, string) { return s.most << 20, "Use fewer" }
+
+func (s *sized) Effect(ev lang.Event, after int64) (Effect, error) {
+	time.Sleep(time.Duration(ev.ID*5%7) * time.Millisecond)
+	return s.fxSteps.Effect(ev, after)
+}
+
+// Of more effects than there is room for, those that begin last are left out, the same each time, and the person is told; and
+// there is room again when the others are over.
+func TestRoomGoesByWhatBeginsFirst(t *testing.T) {
+	const most, all = 5, 24
+	l, _ := talk(t, &sized{most: most})
+	for range 3 {
+		p := open(t, l)
+		var given []Note
+		slots := make([]int, all)
+		for i := range int64(all) {
+			slots[i] = int(i)
+			given = append(given, effect(i+1, 0, 0, "times", by(3)), into(i+1, 0, int(i), 100, 1000, 0.25))
+		}
+		for i := range int64(all) {
+			given = append(given, ends(i+1, 1200))
+		}
+		given = append(given, effect(all+1, 0, 9600, "times", by(3)), into(all+1, 0, 0, 9600, 1000, 0.25))
+		p.Give(given, 1)
+		got := heard(t, p, 0, 14400, 480, slots...)
+		for i := range got {
+			want := []float32{0.25}
+			if i < most {
+				want[0] = 0.75
+			}
+			if i == 0 {
+				want = append(want, 0.75) // the later one, for which there is room again
+			}
+			var levels []float32
+			_, to := edges(got[i])
+			for _, v := range to {
+				if v != 0 {
+					levels = append(levels, v)
+				}
+			}
+			if !slices.Equal(levels, want) {
+				t.Errorf("part %d is at %v, want %v", i, levels, want)
+			}
+		}
+		p.Close()
 	}
 }
 
