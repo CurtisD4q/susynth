@@ -62,7 +62,11 @@ func hearCmd(args []string) int {
 		}
 		code = alone
 	}
-	out, err := hearing(in, code, *only, *whole)
+	var at lineAt
+	if back != nil {
+		at = back.Line
+	}
+	out, err := hearing(in, code, *only, *whole, at)
 	if err != nil {
 		fmt.Fprintln(stderr, "susynth hear:", err)
 		return 1
