@@ -14,12 +14,17 @@ const endless = "##return (function(){ for(;;){} })()#\no: seq 72 >> sawsynth 0.
 func TestEndlessJavaScriptHoldsUpNobody(t *testing.T) {
 	s, play, notes := inTurn(t)
 	s.SetPatience(50 * time.Millisecond)
+	until(t, s, play, s.Run("o: seq ##59# >> sawsynth 0.01 0.1\n", 1), "ran") // what runs JavaScript is there from here on
 	until(t, s, play, s.Run("o: seq 60 >> sawsynth 0.01 0.1\n", 1), "ran")
-	play(1)
+	play(2.5)
 	quick := func(what string, do func()) {
 		t.Helper()
 		began := time.Now()
-		if do(); time.Since(began) > 3*time.Second {
+		most := 3 * time.Second
+		if raceOn {
+			most = 8 * time.Second // JavaScript is stopped after 10
+		}
+		if do(); time.Since(began) > most {
 			t.Errorf("%s takes %v", what, time.Since(began))
 		}
 	}
