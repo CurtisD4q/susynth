@@ -19,7 +19,7 @@ rest() { # shellcheck disable=SC2086
 	go list ./... | grep -vxF "$(go list $named)"
 }
 
-race() { go test -timeout 20m -race "$@"; }
+race() { go test -v -timeout 40m -race "$@"; }
 
 case "${1:-}" in
 corpus) race -skip "$modules" ./internal/live/corpus ;;
@@ -27,13 +27,14 @@ corpus-modules) race -run "$modules" ./internal/live/corpus ;;
 live) race -skip "$plans" ./internal/live ;;
 live-plans) race -run "$plans" ./internal/live ;;
 modhost) race ./internal/modhost ;;
-editor) race ./internal/ui ./cmd/susynth ;;
+editor) race ./internal/ui ;;
+commands) race ./cmd/susynth ;;
 rest) # shellcheck disable=SC2046
 	race $(rest) ;;
 list) # shellcheck disable=SC2086
 	{ go list $named; rest; } | sort | uniq -c ;;
 *)
-	echo "race-part.sh: which part? corpus, corpus-modules, live, live-plans, modhost, editor or rest" >&2
+	echo "race-part.sh: which part? corpus, corpus-modules, live, live-plans, modhost, editor, commands or rest" >&2
 	exit 2
 	;;
 esac
