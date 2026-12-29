@@ -273,11 +273,7 @@ func clip1(v float32) float32 {
 func (e *Engine) SetMixer(s MixerSet) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	for k := range s { // by hand, or as a state has it: it stays when the set's moves go
-		if delete(e.moved, k); k == "reset" {
-			e.moved = nil
-		}
-	}
+	e.handed(s)
 	e.mixer.set = e.mixer.set.Apply(s)
 }
 

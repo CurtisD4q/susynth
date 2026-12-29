@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +30,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/soundfile"
 	"github.com/CurtisD4q/susynth/internal/synth"
 
+	"github.com/CurtisD4q/susynth/kit/lang"
 	"github.com/CurtisD4q/susynth/kit/songmodel"
 )
 
@@ -45,8 +47,8 @@ type heard struct {
 }
 
 // hearing is what a set sounds like, and what is new since it was last heard.
-func hearing(in, code, only string, whole bool) (heardSet, error) {
-	h, err := listen(in, code, whole, false)
+func hearing(in, code, only string, whole bool, at lineAt) (heardSet, error) {
+	h, err := listen(in, code, whole, false, at)
 	if err != nil {
 		return heardSet{}, err
 	}
@@ -87,37 +89,62 @@ func lastHeard(kept string) *hear.Memory {
 	return &was
 }
 
+// lineAt is where a line of the code that is played stands in the set's file:
+// a set's JavaScript writes lines of its own. nil is where it is.
+type lineAt func(line int) int
+
 // listen hears a set. Where its sections sound by themselves as they do in
 // the song, each is played apart, several at once, and one that has been
 // heard as it is now is not played again. near takes what was worked out
 // for one, and not measured, as well.
-func listen(in, code string, whole, near bool) (heard, error) {
+func listen(in, code string, whole, near bool, at lineAt) (heard, error) {
 	set := songOf(code)
 	if whole || !apart(set) {
 		var said bytes.Buffer
 		h, err := playThrough(&said, in, code)
-		sayOnce(said.String())
+		sayOnce(in, said.String(), at)
 		return h, err
 	}
-	all, err := hearSections(in, code, set, near)
+	all, err := hearSections(in, code, set, near, at)
 	if err != nil {
 		return heard{}, err
 	}
 	return together(set, code, all), nil
 }
 
-// hearSections is each section by itself.
-func hearSections(in, code string, set *songmodel.Set, near bool) ([]heard, error) {
+// hearSections is each section by itself. What is said of the set's lines is
+// said of the whole set: a section by itself is without those that nothing
+// reads, since they change no sound.
+func hearSections(in, code string, set *songmodel.Set, near bool, at lineAt) ([]heard, error) {
 	alone := make([]string, len(set.Song.Sections))
 	for i := range alone {
 		alone[i] = only(set, i)
 	}
-	return playAll(in, code, alone, near)
+	var first bytes.Buffer
+	had := map[int]bool{}
+	for i, ms := range [][]lang.Mistake{mistakesOf(code), live.Doubts(language, code)} { // as playing the whole set says them
+		for _, m := range ms {
+			if i == 0 || !had[m.Line] {
+				had[m.Line] = i == 0
+				sayNotes(&first, in, []live.Note{{Kind: "log", Warn: true, Line: m.Line, Text: m.Text}})
+			}
+		}
+	}
+	out, said, err := playEach(in, code, alone, near)
+	sayOnce(in, first.String()+said, at)
+	return out, err
 }
 
 // playAll plays each of codes, the longest first and several at once, but
 // those heard before as they are. One that is "" is left as nothing.
 func playAll(in, code string, codes []string, near bool) ([]heard, error) {
+	out, said, err := playEach(in, code, codes, near)
+	sayOnce(in, said, nil)
+	return out, err
+}
+
+// playEach is playAll, and what was said, for the caller to say.
+func playEach(in, code string, codes []string, near bool) (heards []heard, told string, err error) {
 	n := len(codes)
 	out, errs, said := make([]heard, n), make([]error, n), make([]string, n)
 	mark := around(in, code)
@@ -155,13 +182,13 @@ func playAll(in, code string, codes []string, near bool) ([]heard, error) {
 		}()
 	}
 	wg.Wait()
-	sayOnce(strings.Join(said, ""))
+	told = strings.Join(said, "")
 	for _, err := range errs {
 		if err != nil {
-			return nil, err
+			return nil, told, err
 		}
 	}
-	return out, nil
+	return out, told, nil
 }
 
 // nobody is a section that nothing plays in.
@@ -179,9 +206,15 @@ func nobody(set *songmodel.Set, i int) heard {
 }
 
 // sayOnce prints lines, each once: every section says the same of a voice.
-func sayOnce(text string) {
+// One that names a line of the set in names it where at has it.
+func sayOnce(in, text string, at lineAt) {
+	named := regexp.MustCompile(`^((?:warning: )?` + regexp.QuoteMeta(in) + `:)(\d+)(: )`)
 	seen := map[string]bool{}
 	for _, l := range strings.Split(strings.TrimRight(text, "\n"), "\n") {
+		if m := named.FindStringSubmatch(l); m != nil && at != nil {
+			n, _ := strconv.Atoi(m[2])
+			l = m[1] + strconv.Itoa(at(n)) + m[3] + l[len(m[0]):]
+		}
 		if l != "" && !seen[l] {
 			seen[l] = true
 			fmt.Fprintln(stderr, l)

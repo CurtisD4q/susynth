@@ -86,15 +86,15 @@ func (c *lfoChecker) names(code string) []lang.Mistake {
 			looked = err == nil
 		}
 	}
-	effects, takes := modules.EffectNames(engine.EffectNames()), plughost.Takes(language)
+	effects, bus := modules.EffectNames(engine.EffectNames()), plughost.Ask(language)
 	var out []lang.Mistake
 	for _, u := range uses {
 		why := ""
 		if looked {
-			why = plughost.Unfit(found, u.name, u.fx, effects, takes)
-		} else if how := plughost.BusHas(u.name, effects, takes); u.fx && how != "" {
+			why = plughost.Unfit(found, u.name, u.fx, effects, bus)
+		} else if how := plughost.BusHas(u.name, effects, bus); u.fx && how != "" {
 			why = how
-		} else if meant := near.To(u.name, plughost.Offered(effects, takes)); u.fx && meant != "" {
+		} else if meant := near.To(u.name, plughost.Offered(effects, bus.Takes)); u.fx && meant != "" {
 			// it may be a plug-in that is installed: only what is all but
 			// an effect's name is told of
 			why = "no effect here has that name (did you mean " + meant + "?)"

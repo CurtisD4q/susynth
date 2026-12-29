@@ -59,6 +59,41 @@ func (e *Engine) keepTrack(c TrackCtl) {
 	}
 }
 
+// HandMix is the mix as the person has it, for a file to keep: the master's
+// controls, and each playing track's, where they are, and those that a set's moves
+// have changed where they were before.
+func (e *Engine) HandMix() MixSnapshot {
+	tracks := e.TrackMixes()
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for name, m := range tracks {
+		if t, ok := e.tracks[name]; ok {
+			for op, v := range t.moved {
+				switch op {
+				case "level":
+					m.Level = v
+				case "mute":
+					m.Mute = v != 0
+				case "filter":
+					m.Filter = int(v)
+				}
+			}
+			tracks[name] = m
+		}
+	}
+	return MixSnapshot{Master: e.mixer.set.Apply(maps.Clone(e.moved)).Controls(), Tracks: tracks}
+}
+
+// handed has the master's controls in s be the person's: they stay when the set's
+// moves go. e.mu is held.
+func (e *Engine) handed(s MixerSet) {
+	for k := range s {
+		if delete(e.moved, k); k == "reset" {
+			e.moved = nil
+		}
+	}
+}
+
 // endMoves is EndMoves, now. e.mu is held.
 func (e *Engine) endMoves(tracks []string) {
 	e.mixer.set = e.mixer.set.Apply(maps.Clone(e.moved))

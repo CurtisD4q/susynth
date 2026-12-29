@@ -31,6 +31,7 @@ Their options are Sonic Pi's names too (`room`, `phase`, `decay`, `distort`, `cu
 - Frequencies are given in Hz, where Sonic Pi takes MIDI notes. For most the name is kept (`cutoff`, `cutoff_min`, `cutoff_max`, `centre`, `freq`); the eq's bands are renamed for a set, `low_freq` for Sonic Pi's `low_note` and so on (`low_shelf_freq`, `low_freq`, `mid_freq`, `high_freq`, `high_shelf_freq`).
 - Times (`phase`, `decay`, `max_phase`, `attack`, `release`) are in beats, made seconds by susynth before the module sees them. Sonic Pi also counts them in beats, so this is the same to a person.
 - `autotuner` has `time_dispersion`, `flanger` and `tremolo` have `pulse_width`, and `gverb` has `max_room`, which my reading of Sonic Pi's file did not find on those effects. That reading is a pattern over Ruby and can miss; see the end.
+- `voice` of `vowel` is described in susynth as another voice for each number. In Sonic Pi, and in the module since 28 December 2026, it goes on by so many vowels.
 - `mix`, `amp` and `sidechain CHAIN` are susynth's engine's, not the module's: they work on any module's effect.
 - Sonic Pi's `_slide` options, `pre_amp` and `pre_mix` are not there.
 
@@ -64,7 +65,7 @@ Their options are Sonic Pi's names too (`room`, `phase`, `decay`, `distort`, `cu
 | `pan` | yes | amp, pan |
 | `panslicer` | yes | amp, invert_wave, pan_max, pan_min, phase, phase_offset, prob_pos, probability, pulse_width, seed, smooth, smooth_down, smooth_up, wave |
 | `ping_pong` | yes | not listed by the program; the catalogue shows phase, feedback |
-| `pitch_shift` | yes | pitch, pitch_dis, time_dis, window_size |
+| `pitch_shift` | yes | pitch, pitch_dis, time_dis, window_size; and `quality`, which is the module's own and not Sonic Pi's |
 | `rbpf` | yes | centre, res |
 | `reverb` | yes | room, damp |
 | `rhpf` | yes | cutoff, res |
@@ -230,7 +231,7 @@ Each entry is both kinds. Its name and its example are **typed**. Its group, "Bu
 
 | Line | The words | Kind | Which |
 |---|---|---|---|
-| 24 | if name, _, _ := strings.Cut(name, "\x1f"); name == "pitch_shift" && e.offline.Load() { | typed | pitch_shift, by name, is given its high quality in a render: not shown, but the name is fixed in the program |
+| 24 | if name, _, _ := strings.Cut(name, "\x1f"); name == "pitch_shift" && e.offline.Load() { | typed | pitch_shift, by name, was given its high quality in a render: not shown, but the name was fixed in the program. Gone since 28 December 2026 |
 
 ### internal/glicol/fromplan.go
 
@@ -313,7 +314,7 @@ Not asked for, and not in the counts, but it is where a second effects module wo
 
 - internal/modules/known.go: the 40 names as sonicpi's. A set that names one with no module added is refused with a message that names sonicpi.
 - internal/glicol/mixing.go: `glicolHas` (lpf, rlpf, nlpf, nrlpf, hpf, rhpf, nhpf, nrhpf, level, mono are refused in a comment, and a Glicol node is offered) and `notEffects` (record, sound_out, sound_out_stereo, scope_out, nbpf, rbpf, nrbpf, ixi_techno cannot be named).
-- internal/engine/fxopts.go: options called phase, decay, max_phase, attack or release are taken as beats and made seconds, for any effect of any module; pitch_shift, by name, is given `quality 1` in a render.
+- internal/engine/fxopts.go: options called phase, decay, max_phase, attack or release are taken as beats and made seconds, for any effect of any module. (Until 28 December 2026 pitch_shift, by name, was given `quality 1` in a render too. That is gone: a render has what is heard live.)
 - The module itself: which options are frequencies in Hz (`FXHzOptions`), and that reverb's mix is 0.4 unless a set says.
 - internal/glicol/fromplan.go and kit/plan: a plan's own words (drive, low cut, echo, pan, reverb, room) are susynth's, but they are written into a set as Sonic Pi's effects and options, as listed above.
 
