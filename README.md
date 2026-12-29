@@ -1240,6 +1240,9 @@ next set in the list. It comes in on the next bar.
 3. Lower or filter the old chains as you like, or press `Alt+o` to fade the whole old set out
    over 2 bars. It stops when the fade ends.
 
+A Sonic Pi set can't be mixed in yet, nor another set into one: susynth says so, and what plays goes on.
+`Alt+n` starts it in place of what plays.
+
 ![night-swim mixed in beside harbour-lights: the old set's tracks are marked as such, and the new drums and clap have been brought in while its pad and bass wait, muted](screenshots/mixin.png)
 
 ## Play a Sonic Pi set
@@ -2860,7 +2863,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+w` | write the live moves at the end of the set, as `// move` comments |
 | `Alt+j` / `Alt+J` | a song's next / previous section when this one ends (`Alt+}` / `Alt+{`: at the next bar) |
 | `Alt+g` / `Alt+h` | go to a section by name / hold the section playing |
-| `Alt+i` / `Alt+o` | mix in the next set (it starts muted) / fade out the old set |
+| `Alt+i` / `Alt+o` | mix in the next set (it starts muted) / fade out the old set; not for Sonic Pi sets yet |
 | `Alt+n` / `Alt+p` | next / previous set in the set list |
 | `Alt+t` / `Alt+a` | next theme / next audio output |
 | `Alt+O` | give the mouse back to the terminal, for its own select and copy; again takes it back |
