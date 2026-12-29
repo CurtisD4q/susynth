@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
@@ -256,6 +257,48 @@ func (a *App) paintLog(p *mint.Paint) {
 	if w < 60 {
 		timeW = len("04:05")
 	}
+	room := 0
+	if whole {
+		room = w - timeW - 3
+	}
+	rows := a.logRowsFor(room)
+	a.logRows = 0
+	if whole {
+		a.logRows = len(rows.entries)
+	}
+	a.logOff = min(a.logOff, a.logMost())
+	if !whole {
+		p.Journal(rows.entries, mint.JournalOpts{Back: a.logOff, NarrowW: logNarrowW, ShortH: logShortH})
+		return
+	}
+	end := len(rows.entries) - a.logOff
+	from := max(0, end-h) // only those that can be seen
+	p.Journal(rows.entries[from:end], mint.JournalOpts{NarrowW: logNarrowW, ShortH: logShortH})
+	// a line that goes on has no time and no mark of its own
+	for y, on := range rows.goesOn[from:end] {
+		if on {
+			p.Text(0, y, strings.Repeat(" ", timeW+2), mint.RoleText)
+		}
+	}
+}
+
+// brokenLog is the log in rows of so many columns: goesOn says of each
+// whether it goes on with the one above.
+type brokenLog struct {
+	entries []mint.JournalEntry
+	goesOn  []bool
+}
+
+// logRowsFor is the log with each message that is longer than room broken
+// into rows, or as it is where room is 0. It is kept, for each width a pane or
+// a window has, until something is said.
+func (a *App) logRowsFor(room int) brokenLog {
+	if of := (logSeen{len(a.log), a.log[0].At, a.log[len(a.log)-1]}); of != a.logOf || a.logKept == nil || len(a.logKept) > 8 {
+		a.logOf, a.logKept = of, map[int]brokenLog{}
+	}
+	if b, ok := a.logKept[room]; ok {
+		return b
+	}
 	var entries []mint.JournalEntry
 	var goesOn []bool // whether each goes on with the one above
 	for _, l := range a.log {
@@ -267,7 +310,7 @@ func (a *App) paintLog(p *mint.Paint) {
 			kind = mint.JournalInfo
 		}
 		rows := []string{l.Text}
-		if room := w - timeW - 3; whole && len(l.Text) > room && wide(l.Text) > room {
+		if room > 0 && len(l.Text) > room && wide(l.Text) > room {
 			rows = wrapWhole(clean.Line(l.Text), room, 2)
 		}
 		for i, row := range rows {
@@ -275,22 +318,16 @@ func (a *App) paintLog(p *mint.Paint) {
 			goesOn = append(goesOn, i > 0)
 		}
 	}
-	a.logRows = 0
-	if whole {
-		a.logRows = len(entries)
-	}
-	a.logOff = min(a.logOff, a.logMost())
-	p.Journal(entries, mint.JournalOpts{Back: a.logOff, NarrowW: logNarrowW, ShortH: logShortH})
-	if !whole {
-		return
-	}
-	// a line that goes on has no time and no mark of its own
-	goesOn = goesOn[:len(goesOn)-a.logOff]
-	for y, on := range goesOn[max(0, len(goesOn)-h):] {
-		if on {
-			p.Text(0, y, strings.Repeat(" ", timeW+2), mint.RoleText)
-		}
-	}
+	b := brokenLog{entries, goesOn}
+	a.logKept[room] = b
+	return b
+}
+
+// logSeen tells one state of the log from another.
+type logSeen struct {
+	n     int
+	first time.Time
+	last  logLine
 }
 
 // soundName shows what a track last played in readable form.

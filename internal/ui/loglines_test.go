@@ -114,3 +114,43 @@ func TestWideLettersOfTheLogAreNotCut(t *testing.T) {
 		}
 	}
 }
+
+// The rows are kept while nothing is said, and are those of the log as it is.
+func TestTheLogsRowsAreKept(t *testing.T) {
+	a := testApp()
+	say := func(text string) { a.log = append(a.log, logLine{At: time.Now(), Kind: "log", Text: text}) }
+	for range 400 {
+		say("before " + strings.Repeat("nine chars ", 10))
+	}
+	drawnLog(a, 60, 10)
+	first := &a.logKept[49].entries[0]
+	drawnLog(a, 60, 10)
+	if drawnLog(a, 60, 10); &a.logKept[49].entries[0] != first {
+		t.Error("broken into rows again with nothing new")
+	}
+	say("newest")
+	a.log = a.log[1:] // as many as there were
+	if got := drawnLog(a, 60, 10); !strings.HasSuffix(got[9], "newest") {
+		t.Errorf("what is said is not seen: %q", got[9])
+	}
+	if got := drawnLog(a, 100, 10); !strings.Contains(got[8], "nine chars") || strings.Contains(got[8], "…") {
+		t.Errorf("in a wider pane: %q", got[8])
+	}
+}
+
+// The log is broken into rows when it or the pane changes, and not at each
+// frame.
+func BenchmarkTheLog(b *testing.B) {
+	for name, text := range map[string]string{"short": "ran lines 1-20", "long": strings.Repeat("nine chars ", 40)} {
+		b.Run(name, func(b *testing.B) {
+			a := testApp()
+			for range 400 {
+				a.log = append(a.log, logLine{At: time.Now(), Kind: "log", Text: text})
+			}
+			p := mint.NewPaint(60, 30)
+			for b.Loop() {
+				a.paintLog(p)
+			}
+		})
+	}
+}
