@@ -47,9 +47,11 @@
 package voicehelp
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"unicode"
@@ -126,6 +128,19 @@ type Note struct {
 	// that name.
 	Own bool `json:"own,omitempty"`
 	lang.Event
+}
+
+// MarshalJSON writes the event as it writes itself (lang.Event), with what is beside it.
+func (n Note) MarshalJSON() ([]byte, error) {
+	ev, err := json.Marshal(n.Event)
+	if err != nil {
+		return nil, err
+	}
+	b := append(append(make([]byte, 0, len(ev)+24), `{"slot":`...), strconv.Itoa(n.Slot)...)
+	if n.Own {
+		b = append(b, `,"own":true`...)
+	}
+	return append(append(b, ','), ev[1:]...), nil // an event has its time and kind at the least
 }
 
 // The memory: a page of marks, then the slots' rings, one after another, each

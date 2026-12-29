@@ -46,6 +46,17 @@ func TestASusynthWithNoLanguage(t *testing.T) {
 		}
 	}
 
+	// a Sonic Pi module from before it had its language is there: the line to add one
+	// is one that is not refused
+	old := filepath.Join(dir, "data", "modules", "sonicpi")
+	if err := os.MkdirAll(old, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if said, code := run("check", first); code != 1 || !strings.Contains(said, "susynth modules add -replace sonicpi") || !strings.Contains(said, "susynth modules add susynth-glicol-module") {
+		t.Errorf("with effects alone: %d\n%s", code, said)
+	}
+	os.RemoveAll(old)
+
 	// with another language than Glicol the editor opens, for a set of either's:
 	// here it gets as far as to find that there is no terminal
 	if said, code := run("modules", "add", knocktest.Both(t)); code != 0 {

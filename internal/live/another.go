@@ -35,14 +35,32 @@ func (s *Seq) RunIn(name string, l runner.Runner, code string, cursor int) int {
 // runNow runs code, a set in the language in: at once where that is the
 // language there is, and else when it has taken its place.
 func (s *Seq) runNow(in language, id, set int, code string) {
-	s.runs.Lock()
-	same := s.in().name == in.name // it is not changed while a run holds runs
-	if same {
-		s.runHeld(id, set, code)
-	}
-	s.runs.Unlock()
-	if !same {
+	if s.in().name != in.name {
+		s.endScript()
 		s.change(in, id, set, code)
+		return
+	}
+	s.withScript(in, id, code, func(x scripted, wanted func() bool) {
+		s.runs.Lock()
+		same := s.in().name == in.name // it is not changed while a run holds runs
+		run := wanted()
+		if same && run {
+			s.runHeld(id, set, x)
+		}
+		s.runs.Unlock()
+		if !same && run {
+			s.change(in, id, set, code)
+		}
+	})
+}
+
+// endBeside ends the JavaScript of a set that is tried in a language beside the one there is.
+func (s *Seq) endBeside() {
+	s.mu.Lock()
+	b := s.beside
+	s.mu.Unlock()
+	if b != nil {
+		b.endScript()
 	}
 }
 
@@ -63,10 +81,16 @@ func (s *Seq) change(in language, id, set int, code string) {
 // changeOver starts the languages asked for (next) until none is wanted.
 func (s *Seq) changeOver() {
 	var beside *Seq // the new language, with an engine of its own that nobody hears
+	has := func(b *Seq) {
+		beside = b
+		s.mu.Lock()
+		s.beside = b
+		s.mu.Unlock()
+	}
 	drop := func() {
-		if beside != nil {
-			beside.Close()
-			beside = nil
+		if b := beside; b != nil {
+			has(nil)
+			b.Close()
 		}
 	}
 	defer drop()
@@ -82,7 +106,7 @@ func (s *Seq) changeOver() {
 			drop()
 		}
 		if beside == nil {
-			beside = newSeqIn(next.in, engine.New(), s.cacheDir)
+			has(newSeqIn(next.in, engine.New(), s.cacheDir))
 			beside.cores = cores
 			beside.boot()
 		}
@@ -102,8 +126,8 @@ func (s *Seq) changeOver() {
 			}
 			continue
 		}
-		if s.putIn(next, beside) {
-			beside = nil
+		if x := next.in.scripted(beside.newScript(), next.code); s.putIn(next, x, beside) {
+			has(nil)
 		}
 	}
 }
@@ -111,7 +135,7 @@ func (s *Seq) changeOver() {
 // putIn has the language next is for take the place of the one there is,
 // with the engines of beside, and runs the set. It reports whether it did:
 // not when another was asked for meanwhile, or none.
-func (s *Seq) putIn(next *another, beside *Seq) bool {
+func (s *Seq) putIn(next *another, x scripted, beside *Seq) bool {
 	s.ticks.Lock()
 	s.runs.Lock()
 	s.mu.Lock()
@@ -137,7 +161,7 @@ func (s *Seq) putIn(next *another, beside *Seq) bool {
 	s.version = beside.Version()
 	s.mu.Unlock()
 	s.Eng.SetOwnSound(next.in.OwnSound())
-	s.runHeld(next.id, next.set, next.code)
+	s.runHeld(next.id, next.set, x)
 	s.mu.Lock()
 	stopped := s.stops != stops
 	s.mu.Unlock()

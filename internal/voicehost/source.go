@@ -44,6 +44,11 @@ type source struct {
 	effects []*effect        // and the effects that are open, in the order they opened; turn's
 	till    float64          // and how far all are given, in seconds; turn's
 
+	file     bool            // it is made for a file (ForAFile); turn's
+	began    map[int]float64 // when a note began last in each slot, of such a set; turn's
+	unroomed map[string]bool // the samples that were said to be silent in this run; turn's
+	loading  atomic.Bool     // a sample is waited for, for a file
+
 	mu    sync.Mutex
 	p     *voicehelp.Player
 	begun bool             // it has had a player
@@ -58,6 +63,7 @@ type source struct {
 	lost atomic.Bool  // it had a player and lost it, with the sound it had
 
 	full   bool            // that there are too many parts has been said
+	why    string          // why the helper before this one ended
 	own    map[string]bool // the samples of the person's own that the helper sounds
 	said   []lang.Event
 	idx    []int // Render's own
@@ -68,6 +74,7 @@ var _ interface {
 	ahead.Source
 	ahead.Named
 	ahead.Keeper
+	ahead.FileMaker
 } = (*source)(nil)
 
 // mostNotes is the most notes kept for a helper started again.
@@ -142,7 +149,7 @@ func (s *source) have() (p *voicehelp.Player, at int64, begun, closed bool) {
 func (s *source) Give(notes []lang.Event, upTo float64) {
 	s.turn.Lock()
 	defer s.turn.Unlock()
-	p, at, begun, closed := s.have()
+	_, at, _, closed := s.have()
 	if closed {
 		return
 	}
@@ -182,6 +189,10 @@ func (s *source) Give(notes []lang.Event, upTo float64) {
 			given = append(given, voicehelp.Note{Slot: slot, Own: own[notes[i].Drum], Event: notes[i]})
 		}
 	}
+	if s.file {
+		s.giveForAFile(given, upTo)
+		return
+	}
 	room := mostNotes - len(s.notes)
 	for _, n := range given {
 		if n.Kind != lang.EventNote || room > 0 {
@@ -190,11 +201,17 @@ func (s *source) Give(notes []lang.Event, upTo float64) {
 		}
 	}
 	if names := struck(given); len(names) > 0 {
-		s.h.own.ready(s.h.now(), names, true)
+		s.h.own.readyFor(s.h.now(), names, true, s.at.Load() > int64(s.rate)) // one that is only tried plays a moment
 		if none := s.h.own.silent(names); none != nil {
 			given = slices.DeleteFunc(given, func(n voicehelp.Note) bool { return n.Own && none[n.Drum] })
 		}
 	}
+	s.pass(given, upTo)
+}
+
+// pass has the helper's player have notes, which s.notes has too, and opens one with the first of them. turn is held.
+func (s *source) pass(given []voicehelp.Note, upTo float64) {
+	p, _, begun, _ := s.have()
 	if p != nil {
 		s.give(p, given, upTo)
 	}
@@ -328,6 +345,17 @@ func (s *source) goOn(l *voicehelp.Line) {
 }
 
 func (s *source) Render(from int64, frames int, parts []string, into [][]float32, wait time.Duration) (missed bool) {
+	if wait > 0 && frames > voicehelp.MostFrames { // for a file: what comes later may wait for what this reads (giveForAFile)
+		some := make([][]float32, len(into))
+		for off := 0; off < frames; off += voicehelp.MostFrames {
+			n := min(frames-off, voicehelp.MostFrames)
+			for i, x := range into {
+				some[i] = x[2*off : 2*(off+n)]
+			}
+			missed = s.Render(from+int64(off), n, parts, some, wait) || missed
+		}
+		return missed
+	}
 	to := from + int64(frames)
 	until := time.Now().Add(wait)
 	if wait > 0 { // all that starts before the end of it is to have been given
@@ -338,6 +366,10 @@ func (s *source) Render(from int64, frames int, parts []string, into [][]float32
 				t.Stop()
 				continue
 			case <-t.C:
+				if s.loading.Load() { // it is at work: a long sample takes its time
+					until = time.Now().Add(wait)
+					continue
+				}
 			}
 			break
 		}
@@ -359,7 +391,7 @@ func (s *source) Render(from int64, frames int, parts []string, into [][]float32
 			clear(x)
 		}
 		// one who hears it has been told that the helper stopped
-		return wait > 0 && (begun || !given)
+		return wait > 0 && (begun || !given || lost)
 	}
 	made := p.Render(from, frames, s.idx, into, max(0, time.Until(until)))
 	if wait > 0 { // for a file, what was lost is a hole
@@ -414,6 +446,19 @@ func (s *source) Restart() {
 	s.mu.Unlock()
 }
 
+// Stopped is why the helper ended that sounded this set last; "" where none did.
+func (s *source) Stopped() string {
+	s.h.mu.Lock()
+	l := s.h.line
+	s.h.mu.Unlock()
+	if l != nil && l.Err() != nil {
+		return reason(l.Err())
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.why
+}
+
 func (s *source) Said() []lang.Event {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -444,6 +489,9 @@ func (s *source) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closed = true
+	if s.file {
+		s.h.own.done()
+	}
 	if s.p != nil {
 		s.p.Close()
 		s.p = nil

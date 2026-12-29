@@ -63,6 +63,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
+      # the Sonic Pi module is built with it
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Free plug-ins, groff
         run: |
           sudo apt-get update -q
@@ -149,6 +153,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
+      # the Sonic Pi module is built with it
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Install the latest release with the one-line installer
         run: |
           curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh | sh

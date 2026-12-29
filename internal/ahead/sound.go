@@ -58,6 +58,12 @@ type Keeper interface {
 	Ready(names []string, wait time.Duration)
 }
 
+// FileMaker is a Source that is told whether its sound is made for a file, before a set is run: it
+// then has all that a note needs before the note is due, and takes the time for it.
+type FileMaker interface {
+	ForAFile(file bool)
+}
+
 // silentSaid is how many blocks of the voices' sound are missed before that is
 // said: a set that starts, or changes, may miss a few.
 const silentSaid = 10
@@ -66,6 +72,7 @@ const silentSaid = 10
 type due struct {
 	lang.Event
 	sounded bool // the source has it, or it is one that nothing can sound
+	owed    bool // it is the end of a note that the set sent
 }
 
 // named is what a set that is run now is told it can name. call is held.
@@ -123,6 +130,10 @@ func beyond(ev lang.Event) bool {
 	return ev.Kind == lang.EventEffect || ev.Kind == lang.EventEffectEnd || ev.Kind == lang.EventChange
 }
 
+// mostCopies has the numbers that what sounds the notes is given stay below 1<<53, which
+// is whole in any language's JSON: those that a language gives are below 1<<40.
+const mostCopies = 1 << 13
+
 // numbered is an event with its numbers made this Player's own: each copy of the
 // language counts from 1, and what one opened may ring on under the next. An
 // effect that opens is known until it ends (endAll). p.mu is held.
@@ -152,7 +163,8 @@ func (p *Player) endAll() {
 		ends = append(ends, lang.Event{At: at, Kind: lang.EventEffectEnd, Part: part, ID: id})
 	}
 	clear(p.effects)
-	p.copies++
+	p.owe()
+	p.copies = (p.copies + 1) % mostCopies // long gone is what the first of them opened
 	era := p.era
 	p.mu.Unlock()
 	if len(ends) > 0 {
@@ -211,6 +223,7 @@ func (p *Player) forget(change func()) {
 	p.base, p.leaving, p.gave = p.clock, nil, p.now()
 	p.era++
 	clear(p.effects)
+	clear(p.on)
 	p.mu.Unlock()
 	if p.src != nil {
 		p.src.Restart()
@@ -266,7 +279,11 @@ func (p *Player) sound(blk *lang.Block, from int64, frames int, wait time.Durati
 	defer p.mu.Unlock()
 	p.counts.Silent++
 	if p.unheard > 0 && !p.closed { // a file is not to have a hole in it that nobody is told of
-		p.broke = fmt.Errorf("the voices did not answer, %.1f seconds into the set", float64(p.clock-int64(frames))/p.rate)
+		why := "the voices did not answer"
+		if s, ok := p.src.(interface{ Stopped() string }); ok && s.Stopped() != "" {
+			why = "the voices stopped: " + s.Stopped()
+		}
+		p.broke = fmt.Errorf("%s, %.1f seconds into the set", why, float64(p.clock-int64(frames))/p.rate)
 		return p.broke
 	}
 	return nil

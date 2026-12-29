@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,6 +41,9 @@ const (
 	MostSamples, MostHeld = 1024, 256 << 20
 )
 
+// ErrNoSound is of a recording that has not a frame.
+var ErrNoSound = errors.New("there is no sound in it")
+
 // Size is how many bytes it is as it crosses.
 func (s *Sound) Size() int { return 4 * (len(s.Left) + len(s.Right)) }
 
@@ -48,7 +52,7 @@ func (s *Sound) check() error {
 	case s.Rate < 1000 || s.Rate > 384000:
 		return fmt.Errorf("it has %d frames a second", s.Rate)
 	case len(s.Left) == 0:
-		return errors.New("there is no sound in it")
+		return ErrNoSound
 	case s.Right != nil && len(s.Right) != len(s.Left):
 		return errors.New("its sides are not as long as each other")
 	case s.Size() > MostSample:
@@ -103,6 +107,12 @@ func (l *Line) Hand(name string, s *Sound, done func(error)) error {
 		defer l.mu.Unlock()
 		mem.Close()
 		return l.why
+	}
+	if l.last == math.MaxUint32 { // the next helper counts from 1 again
+		l.mu.Unlock()
+		mem.Close()
+		l.End(errNumbers)
+		return ErrGone
 	}
 	l.last++
 	id := strconv.FormatUint(l.last, 10)

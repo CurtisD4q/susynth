@@ -20,6 +20,7 @@
 //   - Too many notes. No block is given more than MostInBlock, and no more
 //     than Kept are held: the rest are left out. A language that answers
 //     short (lang.Given.UpTo) is asked again from there.
+//   - What a set sends (sends.go): it goes at its moment, and only so much of it.
 //   - A language that does not answer. Rendering never waits for it longer
 //     than Options.Wait. Past Options.Limit it is taken for hung: it is
 //     started again and given its set from the moment that has come, and
@@ -253,6 +254,8 @@ type Player struct {
 	copies  int64            // how many copies of the language there have been (numbered)
 	effects map[int64]string // the effects that are open, and the part each is of
 	dried   map[int]bool     // the lines whose notes were said to go by one
+
+	sending // what the set sends, mu's too (sends.go)
 
 	// holdTo is until when a set that starts from silence is waited for, its
 	// clock where it is (zero: none is). mu's too.
@@ -499,7 +502,7 @@ func (p *Player) warned(at float64, wrong []lang.Mistake) {
 	defer p.mu.Unlock()
 	for _, m := range wrong {
 		if m.Warning && len(p.said) < saidKept {
-			p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake, Line: m.Line, Text: m.Text})
+			p.said = append(p.said, lang.Event{At: at, Kind: lang.EventMistake, Line: m.Line, Text: m.Text, Absent: m.Absent})
 		}
 	}
 }
@@ -521,10 +524,10 @@ func (p *Player) took(code string, set, era int) {
 		}
 		p.code, p.parts, p.hung, p.stopped, p.counts.Stopped = code, parts, 0, false, false
 		p.sets++
-		p.codeSet, p.slowSaid, p.dried = set, false, nil
+		p.codeSet, p.slowSaid, p.dried, p.sentSaid = set, false, nil, nil
 	}
 	if code == "" { // nothing plays now
-		p.forget(take)
+		p.forget(func() { p.owe(); take() })
 		return
 	}
 	p.mu.Lock()
@@ -554,6 +557,9 @@ func (p *Player) Unheard(unheard bool) {
 	defer p.mu.Unlock()
 	if p.unheard = 0; unheard {
 		p.unheard, p.holdTo = 2*p.o.Limit, time.Time{}
+	}
+	if f, ok := p.src.(FileMaker); ok {
+		f.ForAFile(unheard)
 	}
 }
 
@@ -705,12 +711,15 @@ func (p *Player) askOnce() (more bool) {
 			sounded = append(sounded, ev)
 			continue
 		}
-		if len(p.queue) >= Kept {
+		d := due{Event: ev, sounded: p.sounds(ev)}
+		if ev.Sends() && !p.sends(&d) {
+			continue
+		}
+		if len(p.queue) >= Kept && !d.owed {
 			p.counts.LeftOut++
 			continue
 		}
 		p.dry(ev)
-		d := due{Event: ev, sounded: p.sounds(ev)}
 		if p.queue = append(p.queue, d); d.sounded {
 			sounded = append(sounded, ev)
 		}
@@ -894,6 +903,8 @@ func (p *Player) notes(frames int) (lang.Block, error) {
 			}
 			blk.Notes = append(blk.Notes, lang.Note{Part: ev.Part, Sounded: ev.sounded, Frame: frame, Pitch: ev.Pitch, Voice: ev.Voice,
 				Drum: ev.Drum, Length: ev.Length, Level: ev.Level, Line: ev.Line, From: ev.From, To: ev.To})
+		case lang.EventMIDI, lang.EventOSC:
+			p.send(&blk, ev, from, frames)
 		case lang.EventTempo:
 			if ev.Tempo > 0 {
 				p.own = ev.Tempo

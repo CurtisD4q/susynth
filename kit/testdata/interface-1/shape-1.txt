@@ -1,0 +1,149 @@
+answer.can slice, omitempty
+answer.description ptr, omitempty
+answer.description.cannot slice
+answer.description.comment_mark string
+answer.description.extensions slice
+answer.description.groups slice
+answer.description.groups[].about string
+answer.description.groups[].name string
+answer.description.kind string
+answer.description.max_tempo float64
+answer.description.min_tempo float64
+answer.description.name string
+answer.description.notes_word string
+answer.description.part_word string
+answer.description.title string
+answer.description.version string
+answer.description.versions slice
+answer.description.words slice
+answer.description.words[].about string
+answer.description.words[].group string
+answer.description.words[].text string
+answer.error string, omitempty
+answer.given ptr, omitempty
+answer.given.events slice, omitempty
+answer.given.events[].at float64
+answer.given.events[].beats float64, omitempty
+answer.given.events[].bytes slice, omitempty
+answer.given.events[].drum string, omitempty
+answer.given.events[].from int, omitempty
+answer.given.events[].id int64, omitempty
+answer.given.events[].into int64, omitempty
+answer.given.events[].kind string
+answer.given.events[].length float64, omitempty
+answer.given.events[].level float64, omitempty
+answer.given.events[].line int, omitempty
+answer.given.events[].options slice, omitempty
+answer.given.events[].options[].name string
+answer.given.events[].options[].text string, omitempty
+answer.given.events[].options[].type string, omitempty
+answer.given.events[].options[].value float64
+answer.given.events[].part string, omitempty
+answer.given.events[].pitch float64, omitempty
+answer.given.events[].port string, omitempty
+answer.given.events[].tempo float64, omitempty
+answer.given.events[].text string, omitempty
+answer.given.events[].to int, omitempty
+answer.given.events[].values slice, omitempty
+answer.given.events[].values[].number float64, omitempty
+answer.given.events[].values[].text string, omitempty
+answer.given.events[].values[].type string, omitempty
+answer.given.events[].voice string, omitempty
+answer.given.up_to float64
+answer.interface int, omitempty
+answer.mistakes slice, omitempty
+answer.mistakes[].absent bool, omitempty
+answer.mistakes[].from int
+answer.mistakes[].line int
+answer.mistakes[].text string
+answer.mistakes[].to int
+answer.mistakes[].warning bool
+answer.reading ptr, omitempty
+answer.reading.comments slice
+answer.reading.comments[].line int
+answer.reading.comments[].text string
+answer.reading.input bool
+answer.reading.mistakes slice
+answer.reading.mistakes[].absent bool, omitempty
+answer.reading.mistakes[].from int
+answer.reading.mistakes[].line int
+answer.reading.mistakes[].text string
+answer.reading.mistakes[].to int
+answer.reading.mistakes[].warning bool
+answer.reading.parts slice
+answer.reading.parts[].first int
+answer.reading.parts[].heard bool
+answer.reading.parts[].last int
+answer.reading.parts[].name string
+answer.reading.samples slice
+answer.reading.tempo float64
+answer.wire int, omitempty
+effects: name.mix float64
+effects: name.name string
+effects: name.times ptr, omitempty
+effects: names, or a list of those in it.effects slice
+effects: names, or a list of those in it.effects[].mix float64
+effects: names, or a list of those in it.effects[].name string
+effects: names, or a list of those in it.effects[].times ptr, omitempty
+question.ask string
+question.code string, omitempty
+question.effects slice, omitempty
+question.interface int, omitempty
+question.knows slice, omitempty
+question.part string, omitempty
+question.play ptr, omitempty
+question.play.at float64, omitempty
+question.play.came ptr, omitempty
+question.play.came.at float64
+question.play.came.channel int, omitempty
+question.play.came.kind string
+question.play.came.level float64
+question.play.came.name string, omitempty
+question.play.came.number int
+question.play.came.values slice, omitempty
+question.play.came.values[].number float64, omitempty
+question.play.came.values[].text string, omitempty
+question.play.came.values[].type string, omitempty
+question.play.most int, omitempty
+question.play.run ptr, omitempty
+question.play.run.afresh bool, omitempty
+question.play.run.at float64, omitempty
+question.play.run.lengths slice, omitempty
+question.play.run.samples slice, omitempty
+question.play.run.tempo float64, omitempty
+question.play.run.voices slice, omitempty
+question.play.to float64, omitempty
+voices: names.own bool, omitempty
+voices: names.samples slice, omitempty
+voices: names.voices slice, omitempty
+voices: notes.notes slice, omitempty
+voices: notes.notes[].at float64
+voices: notes.notes[].beats float64, omitempty
+voices: notes.notes[].bytes slice, omitempty
+voices: notes.notes[].drum string, omitempty
+voices: notes.notes[].from int, omitempty
+voices: notes.notes[].id int64, omitempty
+voices: notes.notes[].into int64, omitempty
+voices: notes.notes[].kind string
+voices: notes.notes[].length float64, omitempty
+voices: notes.notes[].level float64, omitempty
+voices: notes.notes[].line int, omitempty
+voices: notes.notes[].options slice, omitempty
+voices: notes.notes[].options[].name string
+voices: notes.notes[].options[].text string, omitempty
+voices: notes.notes[].options[].type string, omitempty
+voices: notes.notes[].options[].value float64
+voices: notes.notes[].own bool, omitempty
+voices: notes.notes[].part string, omitempty
+voices: notes.notes[].pitch float64, omitempty
+voices: notes.notes[].port string, omitempty
+voices: notes.notes[].slot int
+voices: notes.notes[].tempo float64, omitempty
+voices: notes.notes[].text string, omitempty
+voices: notes.notes[].to int, omitempty
+voices: notes.notes[].values slice, omitempty
+voices: notes.notes[].values[].number float64, omitempty
+voices: notes.notes[].values[].text string, omitempty
+voices: notes.notes[].values[].type string, omitempty
+voices: notes.notes[].voice string, omitempty
+voices: notes.up_to float64

@@ -1,6 +1,7 @@
 package live
 
 import (
+	"context"
 	"fmt"
 	"slices"
 
@@ -21,24 +22,26 @@ func WithJS(l runner.Runner, code string) (string, []Note, runner.Places) {
 }
 
 // Scripted is code as its JavaScript writes it, for whoever asks which chains
-// there are. lost is what was said of the first script that wrote nothing where
-// something was wrong: what chains it was to write is not known. "" is that each
-// was run, whatever else was said: one that found no sample by a name, say.
+// there are. lost is what was said last of the first script that wrote nothing where
+// something was wrong: what chains it was to write is not known. (The last, for a script
+// that fails says no more after it.) "" is that each was run, whatever else was said: one
+// that found no sample by a name, say.
 func Scripted(l runner.Runner, code string) (out, lost string) {
 	out, said, back, _ := l.Expand(code, sampleNames())
 	moved, ran := back.(lang.Moved)
+	line := 0 // of the script that lost is of
 	for _, n := range said {
-		if !n.Warn {
+		if !n.Warn || lost != "" && n.Line != line {
 			continue
 		}
 		if !ran { // none was run
 			return out, n.Text
 		}
 		if slices.ContainsFunc(moved.Pieces, func(p lang.MovedPiece) bool { return p.In0.Line == n.Line && p.Out0 == p.Out1 }) {
-			return out, fmt.Sprintf("line %d: %s", n.Line, n.Text)
+			line, lost = n.Line, fmt.Sprintf("line %d: %s", n.Line, n.Text)
 		}
 	}
-	return out, ""
+	return out, lost
 }
 
 // Written is code as its JavaScript writes it, where that writes parts or
@@ -69,7 +72,22 @@ func Written(l runner.Runner, code string) (played string, notes []Note, back ru
 
 // withJS is WithJS, and the samples the JavaScript asked for from the web.
 func (in language) withJS(code string) (string, []Note, runner.Places, []runner.Want) {
-	out, said, back, wants := in.Expand(code, sampleNames())
+	x := in.scripted(context.Background(), code)
+	return x.code, x.notes, x.back, x.wants
+}
+
+// scripted is a set with its JavaScript run: asWritten is the set, code what that made of it, and the
+// rest what came of it (withJS).
+type scripted struct {
+	asWritten, code string
+	notes           []Note
+	back            runner.Places
+	wants           []runner.Want
+}
+
+// scripted runs a set's JavaScript, until ctx ends at the latest: what came of it is then of no use.
+func (in language) scripted(ctx context.Context, code string) scripted {
+	out, said, back, wants := runner.ExpandUntil(ctx, in.Runner, code, sampleNames())
 	var notes []Note
 	for _, n := range said {
 		text := n.Text
@@ -78,7 +96,7 @@ func (in language) withJS(code string) (string, []Note, runner.Places, []runner.
 		}
 		notes = append(notes, Note{Kind: "log", Warn: n.Warn, Text: text})
 	}
-	return out, notes, back, wants
+	return scripted{code, out, notes, back, wants}
 }
 
 // lineBack is the line a line of the running code was written on: back

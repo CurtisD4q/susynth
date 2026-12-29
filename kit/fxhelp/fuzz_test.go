@@ -10,8 +10,8 @@ import (
 	"github.com/CurtisD4q/susynth/kit/fx"
 )
 
-// Whatever lines come in, a helper neither falls over nor stops reading:
-// it answers what it can and goes on to the end of what it is sent. A line
+// Whatever lines come in, a helper does not fall over, and does not hang: it
+// answers what it can, up to the end or to a line that is none of its own. A line
 // that names a path is left out, so that nothing on the disk is opened.
 func FuzzServe(f *testing.F) {
 	f.Add("names\n")

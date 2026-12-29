@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // Devices lists raw MIDI device nodes found on this machine (Linux ALSA
@@ -77,8 +78,15 @@ func (o *Out) loop() {
 		copy(queue[i+1:], queue[i:])
 		queue[i] = timed{at, data}
 	}
+	own := false // the set keeps MIDI's time itself: susynth's clock would be a second
 	allOff := func() {
-		queue = queue[:0]
+		queue, own = queue[:0], false
+		for i, k := 0, map[[2]byte]bool{}; i+1 < len(held); i += 2 { // not every instrument knows "all notes off"
+			if n := [2]byte{held[i], held[i+1]}; !k[n] {
+				k[n] = true
+				o.f.Write([]byte{0x80 | n[0], n[1], 0})
+			}
+		}
 		for c := byte(0); c < 16; c++ {
 			o.f.Write([]byte{0xB0 | c, 123, 0}) // all notes off
 		}
@@ -90,10 +98,10 @@ func (o *Out) loop() {
 			m := queue[0]
 			queue = queue[1:]
 			o.f.Write(m.data)
-			if len(m.data) == 3 && m.data[0]&0xF0 == 0x90 {
+			if len(m.data) == 3 && m.data[0]&0xF0 == 0x90 && m.data[2] > 0 {
 				held = append(held, m.data[0]&15, m.data[1])
 			}
-			if len(m.data) == 3 && m.data[0]&0xF0 == 0x80 {
+			if len(m.data) == 3 && (m.data[0]&0xF0 == 0x80 || m.data[0]&0xF0 == 0x90 && m.data[2] == 0) {
 				for i := 0; i+1 < len(held); i += 2 {
 					if held[i] == m.data[0]&15 && held[i+1] == m.data[1] {
 						held = append(held[:i], held[i+2:]...)
@@ -121,7 +129,20 @@ func (o *Out) loop() {
 		case <-timer.C:
 		case ev := <-o.in:
 			switch ev.Kind {
+			case engine.KindSent:
+				if ev.Sent.Kind != lang.EventMIDI || ev.Sent.SentWrong() != "" {
+					continue
+				}
+				data := make([]byte, len(ev.Sent.Bytes))
+				for i, b := range ev.Sent.Bytes {
+					data[i] = byte(b)
+				}
+				own = own || data[0] >= 0xF8
+				add(ev.At, data...)
 			case engine.KindNote:
+				if ev.OwnMIDI {
+					continue
+				}
 				note, ch, ok := NoteOf(ev.Word, ev.Params, ev.Track)
 				if !ok {
 					continue
@@ -135,11 +156,11 @@ func (o *Out) loop() {
 				add(ev.At, 0x90|byte(ch), byte(note), vel)
 				add(off, 0x80|byte(ch), byte(note), 0)
 			case engine.KindClock:
-				if o.clock {
+				if o.clock && !own {
 					add(ev.At, 0xF8)
 				}
 			case engine.KindStart:
-				if o.clock {
+				if o.clock && !own {
 					add(ev.At, 0xFA)
 				}
 			case engine.KindStop:

@@ -300,3 +300,28 @@ func TestARenderGivesAnEffectWhatIsHeardLive(t *testing.T) {
 		t.Errorf("live, and in a render: %v", src.made)
 	}
 }
+
+// timed is halves that says which options of its effect are times.
+type timed struct {
+	halves
+	times []string
+}
+
+func (t timed) Times(string) ([]string, bool) { return t.times, t.times != nil }
+
+// A set gives an effect's times in beats, and the effect has them in seconds: those that its source
+// says are times, and no others; and where it does not say, five by their names.
+func TestTheTimesOfAnEffectAreItsSourcesToSay(t *testing.T) {
+	for want, s := range map[string]fx.Source{
+		"1 0.5 0.5": timed{times: []string{"hold", "phase"}}, "0.5 0.5 1": halves{}, "0.5 0.5 1 ": timed{}, "1 1 1": timed{times: []string{}},
+	} {
+		old := UseEffects(fx.Join(s))
+		e := New() // 120 beats a minute
+		e.SetBPM(120)
+		h := e.builtinFX(nil, "half", map[string]float64{"decay": 1, "phase": 1, "hold": 1}, false).proc.(*half)
+		if got := fmt.Sprint(h.set["decay"], h.set["phase"], h.set["hold"]); got != strings.TrimSpace(want) {
+			t.Errorf("%+v: decay, phase and hold are %s, want %s", s, got, want)
+		}
+		UseEffects(old)
+	}
+}

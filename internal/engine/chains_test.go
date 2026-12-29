@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/internal/synth/sfztest"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // toneFeed plays one chain: a steady value, so levels are easy to read.
@@ -597,5 +599,104 @@ func TestANoteThatIsSoundedIsNotPlayedTwice(t *testing.T) {
 	}
 	if lo, hi := loudest(false, 0.01); hi > own+0.02 || hi < own-0.005 || lo < own-0.02 {
 		t.Errorf("a soft sample turned the chain's own sound: from %v to %v, and it is %v", lo, hi, own)
+	}
+}
+
+// sentFeed is a chain that sends a message, and ends a note, in each block.
+type sentFeed struct{ toneFeed }
+
+func (f *sentFeed) Sent() []ChainSent {
+	return []ChainSent{
+		{Chain: "a", Frame: 10, Event: lang.Event{Kind: lang.EventOSC, Text: "/a"}},
+		{Chain: "a", Frame: 20, Event: lang.Event{Kind: lang.EventMIDI, Bytes: []int{0x80, 60, 0}}},
+	}
+}
+
+// What a chain sends goes to the outputs at the moment it is heard. Muted, a chain sends nothing;
+// and a render, which has no clock, sends nothing.
+func TestAChainSendsAtItsMoment(t *testing.T) {
+	for _, c := range []struct {
+		live, mute bool
+		want       int
+	}{{true, false, 2}, {true, true, 0}, {false, false, 0}} {
+		e := New()
+		rec := &recorder{}
+		e.SetOutputs([]Output{rec})
+		e.SetChains(&sentFeed{toneFeed{names: []string{"a"}, level: 0.1}})
+		begun := time.Now()
+		if c.live {
+			e.wallBegin = begun
+		}
+		e.Play()
+		e.Render(480)
+		if c.mute {
+			e.track("a").mute = true
+		}
+		rec.evs = nil
+		e.Render(480)
+		var got []time.Duration
+		for _, ev := range rec.evs {
+			if ev.Kind == KindSent {
+				got = append(got, ev.At.Sub(begun)-e.heardDelay())
+			}
+		}
+		if len(got) != c.want || len(got) > 0 && got[len(got)-1].Round(time.Microsecond) != (500*time.Second/SampleRate).Round(time.Microsecond) {
+			t.Errorf("%+v: sent at %v", c, got)
+		}
+	}
+}
+
+// twoSend are two chains that send what a test says, in the block to come.
+type twoSend struct {
+	toneFeed
+	sent []ChainSent
+}
+
+func (f *twoSend) Sent() []ChainSent { sent := f.sent; f.sent = nil; return sent }
+
+// The end of a note goes out for a note that did: a chain that is muted ends what it holds, at once and once, and not what it was
+// kept from beginning, now or when it is heard again, as another chain may hold that key.
+func TestTheEndOfANoteThatWasNotSent(t *testing.T) {
+	e := New()
+	rec := &recorder{}
+	e.SetOutputs([]Output{rec})
+	f := &twoSend{toneFeed: toneFeed{names: []string{"a", "b"}, level: 0.1}}
+	e.SetChains(f)
+	e.wallBegin = time.Now()
+	e.Play()
+	e.Render(480)
+	mute := func(on bool) { e.track("a").mute = on }
+	on := func(chain string, key int) ChainSent {
+		return ChainSent{Chain: chain, Event: lang.Event{Kind: lang.EventMIDI, Text: chain, Bytes: []int{0x90, key, 100}}}
+	}
+	off := func(chain string, key int) ChainSent {
+		return ChainSent{Chain: chain, Event: lang.Event{Kind: lang.EventMIDI, Text: chain, Bytes: []int{0x80, key, 0}}}
+	}
+	for i, c := range []struct {
+		mute bool
+		sent []ChainSent
+		want string
+	}{
+		{false, []ChainSent{on("a", 60), on("b", 62)}, "a144 60 b144 62"},
+		{true, nil, "a128 60"},                              // what it holds ends as it is muted
+		{true, []ChainSent{on("a", 62), off("a", 60)}, ""},  // and not again
+		{true, []ChainSent{off("a", 62), off("a", 70)}, ""}, // and b's 62 is not cut
+		{true, []ChainSent{on("a", 64)}, ""},
+		{false, []ChainSent{off("a", 64), off("b", 62)}, "b128 62"},
+		{false, []ChainSent{off("a", 71)}, "a128 71"}, // the end of a note that another loop began, as a set may have it
+	} {
+		mute(c.mute)
+		rec.evs = nil
+		f.sent = c.sent
+		e.Render(480)
+		var got []string
+		for _, ev := range rec.evs {
+			if ev.Kind == KindSent {
+				got = append(got, fmt.Sprintf("%s%d %d", ev.Sent.Text, ev.Sent.Bytes[0], ev.Sent.Bytes[1]))
+			}
+		}
+		if s := strings.Join(got, " "); s != c.want {
+			t.Errorf("%d: sent %q, want %q", i, s, c.want)
+		}
 	}
 }

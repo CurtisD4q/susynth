@@ -34,6 +34,7 @@ type Sample struct {
 	// come from the file's header.
 	path     string
 	frames   int64
+	mono     bool // its file says that it has one side
 	fileRate int
 	loadErr  error
 	used     int64 // when it was last loaded or played, for freeing memory
@@ -252,12 +253,12 @@ func readBanks(dir string, want func(bank string) bool) (next map[string]*Bank, 
 			note(fmt.Errorf("more than %d sample files, the rest skipped", maxSampleFiles))
 			return
 		}
-		rate, frames, e := audioHeader(path)
+		rate, frames, sides, e := soundHeader(path)
 		if e != nil {
 			note(fmt.Errorf("%s: %w", filepath.Base(path), e))
 			return
 		}
-		s := &Sample{Name: filepath.Base(path), path: path, fileRate: rate, frames: frames}
+		s := &Sample{Name: filepath.Base(path), path: path, fileRate: rate, frames: frames, mono: sides == 1}
 		if next[bank] == nil {
 			next[bank] = &Bank{Name: bank}
 		}
