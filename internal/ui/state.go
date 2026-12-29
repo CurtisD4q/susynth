@@ -53,13 +53,14 @@ func (a *App) stateNow(setPath string) *songstate.State {
 	set := a.songOf(text)
 	tracks := map[string]engine.TrackMix{}
 	maps.Copy(tracks, a.startMix)
-	maps.Copy(tracks, a.eng.TrackMixes())
+	mix := a.eng.HandMix() // what a move did is the set's, and not kept beside it
+	maps.Copy(tracks, mix.Tracks)
 	for name := range tracks {
 		if !inSet(set, name) {
 			delete(tracks, name)
 		}
 	}
-	st.Mix = &songstate.Mix{Master: a.eng.Mixer().Controls(), Tracks: tracks}
+	st.Mix = &songstate.Mix{Master: mix.Master, Tracks: tracks}
 	st.Snapshots = a.snapshots
 	st.Settings = &songstate.Settings{BPM: a.cfg.BPM, ChangeOn: a.changeOn()}
 	st.View = &songstate.View{Row: a.ed.row, Col: a.ed.col, Top: a.ed.top, Left: a.ed.left, Side: sideNames[a.side], CodeOnly: a.cfg.CodeOnly}

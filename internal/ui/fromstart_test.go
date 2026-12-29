@@ -38,3 +38,35 @@ func TestWhatIsSaidAtStartIsShown(t *testing.T) {
 		}
 	}
 }
+
+// What went wrong at the start is not covered by what comes a moment later: an
+// error is counted in, and other news is in the log alone, until a key is pressed.
+func TestWhatIsSaidAtStartStays(t *testing.T) {
+	t.Cleanup(func() { mint.Toast("") })
+	a := testApp()
+	a.log = nil
+	a.say("config.json has a mistake in it", true)
+	a.sayFromStart()
+	a.say("audio output stopped", true)
+	const two = "2 things went wrong at the start (Alt+l shows them): config.json has a mistake in it"
+	if a.status != two || !a.statusErr {
+		t.Errorf("the row has %q", a.status)
+	}
+	a.say("samples: 2 banks", false)
+	if a.status != two || len(a.log) != 3 {
+		t.Errorf("the row has %q, and the log %d lines", a.status, len(a.log))
+	}
+	a.handleKey(key{kind: kRight})
+	a.say("saved", false)
+	if a.status != "saved" {
+		t.Errorf("after a key the row has %q", a.status)
+	}
+	// with nothing wrong at the start, what comes is shown
+	b := testApp()
+	b.say("welcome", false)
+	b.sayFromStart()
+	b.say("audio output stopped", true)
+	if b.status != "audio output stopped" {
+		t.Errorf("the row has %q", b.status)
+	}
+}
