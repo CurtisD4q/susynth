@@ -87,7 +87,7 @@ func TestAWaitForJavaScriptIsSaid(t *testing.T) {
 		t.Errorf("it says %q", got)
 	}
 	s.SetPatience(50 * time.Millisecond)
-	s.Run(endless, 1)
+	s.Run("// of its own: one that was stopped is remembered\n"+endless, 1)
 	if got := said(); len(got) != 1 || !strings.Contains(got[0], "JavaScript is at work") {
 		t.Errorf("it says %q", got)
 	}
