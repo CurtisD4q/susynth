@@ -442,7 +442,7 @@ func (w *mp3Writer) Close() error {
 func Plugins(e *engine.Engine, in lang.Reader, saved map[string]plughost.Saved, words func(string) string, warn func(string)) (done func() []PlugReport, err error) {
 	s, err := plughost.Open(plughost.SessionConfig{Rate: engine.SampleRate, MaxFrames: 4096, Wait: true, Words: words,
 		Effects: func() []string { return modules.EffectNames(engine.EffectNames()) },
-		Buses:   func() plughost.Buses { return plughost.Ask(in) },
+		Buses:   func() plughost.Buses { return plughost.Ask(in, engine.EffectNames()) },
 		Log: func(text string, isWarn bool) {
 			if isWarn && warn != nil {
 				warn(text)

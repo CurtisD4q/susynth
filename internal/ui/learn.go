@@ -195,7 +195,9 @@ func (a *App) moveTarget(target string, v float64) {
 		for _, p := range a.plugs.Params(name) {
 			if p.Name == control {
 				a.setPlug(name, control, p.Min+v*(p.Max-p.Min))
-				a.plugTouched = true
+				dirty := a.dirty
+				a.touchPlug(name)
+				a.dirty = dirty
 			}
 		}
 	}
