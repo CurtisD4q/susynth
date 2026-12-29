@@ -18,7 +18,7 @@ func TestHearing(t *testing.T) {
 		"lead: seq 72 _ 74 _ >> trisynth 0.01 0.6 >> mul 0.3",
 		"keys: seq 64 64 >> trisynth 0.01 0.9 >> mul 0.3",
 		"bass: seq 36 >> trisynth 0.01 0.9 >> mul 0.5", ""}, "\n")
-	played, err := listen("x.glicol", code, false, false)
+	played, err := listen("x.glicol", code, false, false, nil)
 	h, parts := hearSaid(code, played)
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func TestHearing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	played, err = listen("x.glicol", alone, false, false)
+	played, err = listen("x.glicol", alone, false, false, nil)
 	h, _ = hearSaid(alone, played)
 	if err != nil || len(h.Sections) != 1 || h.Sections[0].Notes != 5 || strings.Count(alone, "\n") != strings.Count(code, "\n") {
 		t.Errorf("%v %+v", err, h.Sections)

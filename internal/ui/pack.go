@@ -1,16 +1,22 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	txt "github.com/CurtisD4q/min-base/text"
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
+	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/paths"
+	"github.com/CurtisD4q/susynth/internal/plughost"
 	"github.com/CurtisD4q/susynth/internal/songpack"
 	"github.com/CurtisD4q/susynth/internal/songstate"
 	"github.com/CurtisD4q/susynth/internal/soundfile"
@@ -110,7 +116,7 @@ func (a *App) askPack() {
 		dir = filepath.Dir(a.setFile)
 	}
 	a.presetFiles(a.song()) // has the plug-ins list theirs, by the time there is an answer
-	a.startPrompt("pack", "pack the song and what it needs into: ", shortPath(filepath.Join(dir, a.packName())))
+	a.startPrompt("pack", "pack the song and what it needs, as NAME.working and NAME.to-share: ", shortPath(filepath.Join(dir, a.packName())))
 }
 
 // packName is what the set's pack is called when nothing else is said: no
@@ -122,9 +128,128 @@ func (a *App) packName() string {
 	return a.setName + songpack.Ext
 }
 
+// The two packs of a song: one to go on with, which has the undo history,
+// and one to give to others, in which there is nothing to undo.
+const (
+	packWorking = ".working"
+	packToShare = ".to-share"
+)
+
+// packFiles are the two packs' files, where file is what was typed for
+// them: a name, or that of either. name is the set's, for one that has none.
+func packFiles(file, name string) (working, toShare string) {
+	file = strings.TrimSuffix(file, songpack.Ext)
+	file = strings.TrimSuffix(strings.TrimSuffix(file, packWorking), packToShare)
+	if file == "" || os.IsPathSeparator(file[len(file)-1]) { // an ending and no name
+		file += name
+	}
+	return file + packWorking + songpack.Ext, file + packToShare + songpack.Ext
+}
+
+// shared is what a pack to share has of a song's sound file.
+type shared struct {
+	sound   []byte
+	library map[string][]byte
+	// unsure is that the set's JavaScript could not be run: which chains it
+	// has is not known then, and nothing said of a chain or a plug-in is left out.
+	unsure bool
+}
+
+// toShare takes out of a song's state what is not of the song as it is now:
+// what can be undone, chains and plug-ins that are gone, where on this
+// computer a preset is, and where the person was looking and when. It gives
+// the sound file and its library files without the same.
+func (a *App) toShare(st *songstate.State, text, setFile string) (s shared) {
+	// the set as its JavaScript writes it, which may put chains' names together
+	written := text
+	if run := a.tongue().run; run != nil {
+		var notes []live.Note
+		written, notes, _ = live.WithJS(run, text)
+		s.unsure = slices.ContainsFunc(notes, func(n live.Note) bool { return n.Warn })
+	}
+	set := a.songOf(written)
+	// a name that the set's own text has is no secret of its past
+	words := map[string]bool{}
+	for _, w := range chainName.FindAllString(text+"\n"+written, -1) {
+		words[w] = true
+	}
+	chain := func(name string) bool { return s.unsure || inSet(set, name) }
+	has := func(name string) bool { return chain(name) || words[name] }
+	var gone []string
+	lost := func(name string) {
+		if !has(name) && !slices.Contains(gone, name) {
+			gone = append(gone, name)
+		}
+	}
+	for _, e := range slices.Concat(st.Undo, st.Redo) {
+		for l := range strings.Lines(e.Text) {
+			if m := chainHead.FindStringSubmatch(l); m != nil {
+				lost(m[1])
+			}
+		}
+	}
+	mixes := map[string]engine.MixSnapshot{}
+	for name, m := range st.Snapshots {
+		tracks := map[string]engine.TrackMix{}
+		for track, t := range m.Tracks {
+			if chain(track) {
+				tracks[track] = t
+			} else {
+				lost(track)
+			}
+		}
+		m.Tracks = tracks
+		mixes[name] = m
+	}
+	if st.Snapshots != nil {
+		st.Snapshots = mixes
+	}
+
+	// the plug-ins of the set, with those its sound file gives its chains
+	sound, _ := os.ReadFile(soundfile.Path(setFile))
+	every := func(string) bool { return true }
+	whole := written
+	if sf, err := soundfile.Parse(strings.NewReader(soundfile.Share(string(sound), gone, has, every))); err == nil {
+		whole = sf.Merge(written, a.mark())
+	}
+	plugs := a.outsideOf(a.songOf(whole)).needs.Plugins
+	plug := func(name string) bool {
+		return s.unsure || slices.ContainsFunc(plugs, func(p string) bool {
+			return strings.EqualFold(p, name) || strings.EqualFold(plughost.BaseName(p), name)
+		})
+	}
+	if sound != nil {
+		s.sound = []byte(soundfile.Share(string(sound), gone, has, plug))
+		if sf, err := soundfile.Parse(strings.NewReader(string(s.sound))); err == nil {
+			s.library = sf.Carried()
+		}
+	}
+	saved := map[string]plughost.Saved{}
+	for name, v := range st.Plugins {
+		if plug(name) {
+			if strings.ContainsAny(v.Preset, `/\`) && !strings.Contains(text, v.Preset) && !strings.Contains(written, v.Preset) {
+				v.Preset = "" // where a file is on this computer
+			}
+			saved[name] = v
+		}
+	}
+	favs := map[string][]string{}
+	for name, v := range st.Favourites {
+		if plug(name) {
+			favs[name] = v
+		}
+	}
+	st.Plugins, st.Favourites = saved, favs
+	st.Undo, st.Redo, st.View, st.Saved = nil, nil, nil, time.Time{}
+	return s
+}
+
+// chainName is a word that could be a chain's name.
+var chainName = regexp.MustCompile(`~?[a-z][a-z0-9_]*`)
+
 // packSong writes the song in the editor, its state as it is now and the
-// sample files it plays into one file (songpack), and says what is in it
-// and what could not be.
+// sample files it plays into two files (songpack): one with the undo
+// history and one without. It says what is in them and what could not be.
 func (a *App) packSong(typed string) {
 	file, err := filepath.Abs(paths.Expand(typed))
 	if err != nil {
@@ -133,9 +258,8 @@ func (a *App) packSong(typed string) {
 	}
 	if st, err := os.Stat(file); err == nil && st.IsDir() {
 		file = filepath.Join(file, a.packName())
-	} else if filepath.Ext(file) != songpack.Ext {
-		file += songpack.Ext
 	}
+	working, toShare := packFiles(file, strings.TrimSuffix(a.packName(), songpack.Ext))
 	text := a.ed.Text()
 	out := a.outsideOf(a.songOf(text))
 	out.needs.Presets = a.presetFiles(a.songOf(text))
@@ -143,12 +267,15 @@ func (a *App) packSong(typed string) {
 	if setFile == "" {
 		setFile = filepath.Join(paths.SetsDir(), chosen.SetFile(a.setName))
 	}
-	state, err := a.stateNow(setFile).Bytes()
-	if err != nil {
+	st := a.stateNow(setFile)
+	withHistory, err := st.Bytes()
+	share := a.toShare(st, text, setFile)
+	final, ferr := st.Bytes()
+	if err = cmp.Or(err, ferr); err != nil {
 		a.say("pack: "+withoutPath(err), true)
 		return
 	}
-	song := songpack.Song{Name: a.setName, Text: text, State: state, SamplesDir: a.samplesDir(), Samples: out.files, Needs: out.needs}
+	song := songpack.Song{Name: a.setName, Text: text, State: withHistory, SamplesDir: a.samplesDir(), Samples: out.files, Needs: out.needs}
 	// its sound file as it is on disk, and the library files that names
 	if b, err := os.ReadFile(soundfile.Path(setFile)); err == nil {
 		song.Sound = b
@@ -156,20 +283,28 @@ func (a *App) packSong(typed string) {
 			song.Library = sf.Carried()
 		}
 	}
-	m, err := songpack.Write(file, song)
-	if err != nil {
+	if _, err := songpack.Write(working, song); err != nil {
 		a.say("the song was not packed: "+withoutPath(err), true)
+		return
+	}
+	song.State, song.Sound, song.Library, song.Undated = final, share.sound, share.library, true
+	m, err := songpack.Write(toShare, song)
+	if err != nil {
+		a.say("the pack to share was not written: "+withoutPath(err)+" ("+shortPath(working)+" was, and has your undo history)", true)
 		return
 	}
 	var bytes int64
 	for _, f := range m.Files {
 		bytes += f.Bytes
 	}
-	msg := fmt.Sprintf("packed %s into %s: the set, its state and %s (%s)", a.setName, shortPath(file), txt.Count(len(out.files), "sample file"), size(bytes))
+	msg := fmt.Sprintf("packed %s to give to others, with nothing to undo: %s, and to go on with, with your undo history: %s · in each the set, its state and %s (%s)", a.setName, shortPath(toShare), filepath.Base(working), txt.Count(len(out.files), "sample file"), size(bytes))
 	if a.dirty {
 		msg += ", as the editor has it (not yet saved)"
 	}
-	a.say(msg+needsSaid(m.Needs, "not in it, for whoever opens it to have"), len(m.Needs.Missing) > 0)
+	if share.unsure {
+		msg += " · the set's JavaScript could not be run, so chains and plug-ins that are gone may still be named in the pack to share"
+	}
+	a.say(msg+needsSaid(m.Needs, "not in it, for whoever opens it to have"), len(m.Needs.Missing) > 0 || share.unsure)
 }
 
 // size says a number of bytes in words.

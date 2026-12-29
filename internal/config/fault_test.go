@@ -173,3 +173,12 @@ func TestAValueItCannotHaveIsAMistake(t *testing.T) {
 		}
 	}
 }
+
+// The line that is said is the setting's own, wherever else its name stands.
+func TestTheLineIsTheSettingsOwn(t *testing.T) {
+	_, write := folder(t)
+	write("{\n\"last_set\": \"bpm\",\n\"midi_map\": [{\"bpm\": 1}],\n\"bpm\": 4000}")
+	if c, _ := Load(); c.Fault() == nil || c.Fault().Line != 4 {
+		t.Errorf("fault: %+v", c.Fault())
+	}
+}

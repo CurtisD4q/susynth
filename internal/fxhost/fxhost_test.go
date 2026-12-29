@@ -247,17 +247,19 @@ func TestTheSharedMemoryHasNoFile(t *testing.T) {
 	in, out := []float32{0.5, 0.25}, make([]float32, 2)
 	check := func(when string) {
 		t.Helper()
-		if _, err := os.Stat(half.reg.Path); !os.IsNotExist(err) {
-			t.Errorf("%s: %s is there (%v)", when, half.reg.Path, err)
+		if to, err := os.Readlink(half.reg.Path); err == nil && strings.Contains(to, "memfd:") {
+			t.Errorf("%s: %s is there (%s)", when, half.reg.Path, to)
+		} else if _, err := os.Stat(half.reg.Path); err == nil && !strings.HasPrefix(half.reg.Path, "/proc/") {
+			t.Errorf("%s: %s is there", when, half.reg.Path)
 		}
 		if half.Process(out, in); out[0] != 0.25 {
 			t.Errorf("%s: %v", when, out)
 		}
 	}
 	check("a new effect")
-	first := half.reg.Path
+	first := half.reg
 	h.New("test_crash", 48000, nil).Process(out, in) // ends the helper
-	for until := time.Now().Add(10 * time.Second); half.reg.Path == first; time.Sleep(20 * time.Millisecond) {
+	for until := time.Now().Add(10 * time.Second); half.reg == first; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(until) {
 			t.Fatal("the effect was not made again")
 		}
