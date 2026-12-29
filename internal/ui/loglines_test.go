@@ -163,3 +163,28 @@ func BenchmarkTheLog(b *testing.B) {
 		})
 	}
 }
+
+// Voices that are late say so several times a second. That is one row, which counts, and what else is
+// said stays in view. After ten seconds without it, it is said anew.
+func TestVoicesThatAreLateAreOneRow(t *testing.T) {
+	a := testApp()
+	at := time.Date(2026, 1, 2, 15, 4, 5, 0, time.Local)
+	const late = "the voices were late, and some of their sound is missing"
+	told := 0
+	for i := range 40 { // for ten seconds
+		if a.saidAgain(late, at.Add(time.Duration(i)*250*time.Millisecond)) {
+			told++
+		}
+		if i == 20 {
+			a.log = append(a.log, logLine{At: at, Kind: "info", Text: "something else"})
+		}
+		drawnLog(a, 80, 8)
+	}
+	last := at.Add(39 * 250 * time.Millisecond)
+	if got := strings.Join(drawnLog(a, 80, 8), "\n"); len(a.log) != 2 || told != 1 || !strings.Contains(got, late+" (40 times)") || !strings.Contains(got, "something else") {
+		t.Errorf("told %d times:\n%s", told, got)
+	}
+	if a.saidAgain(late, last.Add(9900*time.Millisecond)) || !a.saidAgain(late, last.Add(20*time.Second)) || len(a.log) != 3 || a.log[2].Text != late {
+		t.Errorf("after a while: %+v", a.log)
+	}
+}

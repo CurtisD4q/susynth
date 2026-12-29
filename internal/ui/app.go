@@ -28,6 +28,7 @@ import (
 	txt "github.com/CurtisD4q/min-base/text"
 	"github.com/CurtisD4q/min-base/values"
 	mint "github.com/CurtisD4q/min-kit"
+	"github.com/CurtisD4q/susynth/internal/ahead"
 	"github.com/CurtisD4q/susynth/internal/audio"
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/config"
@@ -1190,6 +1191,12 @@ func (a *App) pollSeq() {
 		case "log":
 			if !n.Warn {
 				a.addLog("log", n.Text, 0)
+				continue
+			}
+			if n.Text == ahead.VoicesLate {
+				if a.saidAgain(n.Text, time.Now()) {
+					warned = append(warned, n.Text)
+				}
 				continue
 			}
 			n.Line, n.Text = a.placed(n.Line, n.Text)
