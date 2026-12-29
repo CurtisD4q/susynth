@@ -272,7 +272,11 @@ func (p *Player) sound(blk *lang.Block, from int64, frames int, wait time.Durati
 	defer p.mu.Unlock()
 	p.counts.Silent++
 	if p.unheard > 0 && !p.closed { // a file is not to have a hole in it that nobody is told of
-		p.broke = fmt.Errorf("the voices did not answer, %.1f seconds into the set", float64(p.clock-int64(frames))/p.rate)
+		why := "the voices did not answer"
+		if s, ok := p.src.(interface{ Stopped() string }); ok && s.Stopped() != "" {
+			why = "the voices stopped: " + s.Stopped()
+		}
+		p.broke = fmt.Errorf("%s, %.1f seconds into the set", why, float64(p.clock-int64(frames))/p.rate)
 		return p.broke
 	}
 	return nil

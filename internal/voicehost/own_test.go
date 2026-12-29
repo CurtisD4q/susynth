@@ -23,6 +23,7 @@ type drawer struct {
 	slow  chan struct{} // where there is one, each reading waits for it
 	far   string        // the names of those whose files take long to look at
 	long  int           // how many frames they have; 0: a second
+	none  string        // one that has none
 }
 
 func (d *drawer) Fits(name string) bool { return name != "huge" }
@@ -46,6 +47,9 @@ func (d *drawer) Read(name string) (*voicehelp.Sound, error) {
 	}
 	if v < 0 {
 		return nil, errors.New("it is damaged")
+	}
+	if name == d.none {
+		return &voicehelp.Sound{Rate: rate}, nil
 	}
 	return &voicehelp.Sound{Rate: rate, Left: slices.Repeat([]float32{v}, cmp.Or(d.long, rate))}, nil
 }
@@ -369,5 +373,50 @@ func TestAFileNamesTheSamplesThereIsNoRoomFor(t *testing.T) {
 		if want := []string{"5 the sample e" + why, "6 the sample f" + why}; !slices.Equal(got, want) {
 			t.Errorf("render %d: it is said %q", n, got)
 		}
+	}
+}
+
+// Making a file waits for as long as a sample is being read, which may be longer than notes are waited for.
+func TestAFileWaitsForASampleThatIsSlowToRead(t *testing.T) {
+	d := &drawer{level: map[string]float32{"a": 0.5}, slow: make(chan struct{})}
+	h, _ := ownHost(t, d)
+	s := open(t, h).(*source)
+	s.ForAFile(true)
+	s.Own([]string{"a"})
+	go s.Give([]lang.Event{strike("a", "a", 0)}, 1)
+	time.AfterFunc(700*time.Millisecond, func() { close(d.slow) })
+	into := [][]float32{make([]float32, 960)}
+	began := time.Now()
+	for !s.loading.Load() && time.Since(began) < long {
+		time.Sleep(time.Millisecond)
+	}
+	if s.Render(0, 480, []string{"a"}, into, 200*time.Millisecond) || into[0][500] < 0.4 {
+		t.Errorf("after %v it is missed, or silent: %v", time.Since(began), into[0][500])
+	}
+}
+
+// What cannot be had is said, at its line: one that is damaged, one with nothing in it. And a helper that takes no
+// sample ends the file, with what it did.
+func TestAFileSaysWhatFailed(t *testing.T) {
+	d := &drawer{level: map[string]float32{"bad": -1, "none": 0.5}}
+	h, _ := ownHost(t, d)
+	d.none = "none"
+	bad, none := strike("a", "bad", 0.1), strike("a", "none", 0.2)
+	bad.Line, none.Line = 3, 4
+	_, said := forAFile(t, h, []string{"bad", "none"}, []lang.Event{bad, none, strike("a", "bad", 0.3)}, 1, "a")
+	if got, want := fmt.Sprintln(len(said), said[0].Line, said[0].Text, said[1].Line, said[1].Text), "2 3 the sample bad cannot be read, and is silent: it is damaged 4 the sample none has no sound in it, and is silent"; strings.Join(strings.Fields(got), " ") != want {
+		t.Errorf("it is said %q", got)
+	}
+
+	h = New(Config{Name: "the test module's voices", Program: func() (string, error) { return liar, nil }, Log: func(string) {}, Samples: &drawer{level: map[string]float32{"a": 1}}})
+	t.Cleanup(h.Close)
+	h.own.takes = 300 * time.Millisecond
+	s := open(t, h).(*source)
+	s.ForAFile(true)
+	s.Own([]string{"a"})
+	go s.Give([]lang.Event{strike("a", "a", 0)}, 1)
+	time.Sleep(50 * time.Millisecond)
+	if !s.Render(0, 480, []string{"a"}, [][]float32{make([]float32, 960)}, 100*time.Millisecond) || s.Stopped() != "they did not take a sample in 300ms" {
+		t.Errorf("a helper that takes none: %q", s.Stopped())
 	}
 }

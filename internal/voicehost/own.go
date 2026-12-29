@@ -246,6 +246,9 @@ func (o *own) bringIn(l *voicehelp.Line, name string, x *one, room func(size int
 	case err != nil:
 		x.stamp = stamp
 		text := fmt.Sprintf("the sample %s cannot be read, and is silent: %v", name, err)
+		if errors.Is(err, voicehelp.ErrNoSound) {
+			text = "the sample " + name + " has no sound in it, and is silent"
+		}
 		if x.size > 0 {
 			text = fmt.Sprintf("the file of the sample %s cannot be read now (%v): what was read of it before plays on", name, err)
 		}
@@ -326,7 +329,7 @@ const after = 0.05 // seconds
 // strike has a sample there for a note at a time of a set that is made for a file, and waits for it. What there is
 // room for goes by the set's own time alone, as it is to be the same each time that the file is made: a sample is in use from
 // a note that strikes it for as long as it lasts, and any other gives its room up. made waits until the
-// sound is made as far as a time. why is what to say where the note is silent for want of room.
+// sound is made as far as a time. why is what to say where the note is silent: "" where the helper is gone.
 func (o *own) strike(l *voicehelp.Line, name string, at float64, made func(to float64)) (heard bool, why string) {
 	if l == nil {
 		return false, ""
@@ -355,9 +358,9 @@ func (o *own) strike(l *voicehelp.Line, name string, at float64, made func(to fl
 		x.file, x.last, x.used = true, at, time.Now()
 		o.mu.Unlock()
 		return true, ""
-	case x.stamp != "" && x.why != "": // it cannot be read, and that was said
-		o.mu.Unlock()
-		return false, ""
+	case x.stamp != "" && x.why != "": // it cannot be read
+		defer o.mu.Unlock()
+		return false, x.why
 	}
 	x.busy, x.file = make(chan struct{}), true
 	o.mu.Unlock()
@@ -376,10 +379,14 @@ func (o *own) strike(l *voicehelp.Line, name string, at float64, made func(to fl
 	<-o.turn
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if x.size == 0 {
-		x.file = false
+	if x.size > 0 {
+		return true, ""
 	}
-	return x.size > 0, string(none)
+	x.file = false
+	if none != "" {
+		return false, "the sample " + name + " is silent where there is no room for it: " + string(none)
+	}
+	return false, x.why
 }
 
 // roomAt is room at a time of a set that is made for a file. The turn is held.
@@ -466,14 +473,18 @@ func (s *source) giveForAFile(notes []voicehelp.Note, upTo float64) {
 			continue
 		}
 		hand(i, n.At)
-		from = i + 1 // it is given to nobody
-		if why != "" && !s.unroomed[n.Drum] {
+		from = i + 1   // it is given to nobody
+		if why == "" { // the voices are gone, and the file with them
+			s.lost.Store(true)
+			continue
+		}
+		if !s.unroomed[n.Drum] {
 			if s.unroomed == nil {
 				s.unroomed = map[string]bool{}
 			}
 			s.unroomed[n.Drum] = true
 			s.mu.Lock()
-			s.say(n.Line, "the sample "+n.Drum+" is silent where there is no room for it: "+why)
+			s.say(n.Line, why)
 			s.mu.Unlock()
 		}
 	}

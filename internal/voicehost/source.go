@@ -45,7 +45,7 @@ type source struct {
 	till    float64          // and how far all are given, in seconds; turn's
 
 	file     bool            // it is made for a file (ForAFile); turn's
-	unroomed map[string]bool // the samples that were said to have no room in this run; turn's
+	unroomed map[string]bool // the samples that were said to be silent in this run; turn's
 	loading  atomic.Bool     // a sample is waited for, for a file
 
 	mu    sync.Mutex
@@ -62,6 +62,7 @@ type source struct {
 	lost atomic.Bool  // it had a player and lost it, with the sound it had
 
 	full   bool            // that there are too many parts has been said
+	why    string          // why the helper before this one ended
 	own    map[string]bool // the samples of the person's own that the helper sounds
 	said   []lang.Event
 	idx    []int // Render's own
@@ -389,7 +390,7 @@ func (s *source) Render(from int64, frames int, parts []string, into [][]float32
 			clear(x)
 		}
 		// one who hears it has been told that the helper stopped
-		return wait > 0 && (begun || !given)
+		return wait > 0 && (begun || !given || lost)
 	}
 	made := p.Render(from, frames, s.idx, into, max(0, time.Until(until)))
 	if wait > 0 { // for a file, what was lost is a hole
@@ -442,6 +443,19 @@ func (s *source) Restart() {
 		s.show()
 	}
 	s.mu.Unlock()
+}
+
+// Stopped is why the helper ended that sounded this set last; "" where none did.
+func (s *source) Stopped() string {
+	s.h.mu.Lock()
+	l := s.h.line
+	s.h.mu.Unlock()
+	if l != nil && l.Err() != nil {
+		return reason(l.Err())
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.why
 }
 
 func (s *source) Said() []lang.Event {
