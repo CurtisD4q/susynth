@@ -45,7 +45,8 @@ func Endings() []string {
 // it is not.
 func EndingOf(file string) string {
 	ext := filepath.Ext(file)
-	if ext == Ending || ext != "" && For(file) != nil {
+	// to the letter: what is kept beside b.RB, and its name, is as it has always been
+	if ext == Ending || slices.Contains(Endings(), ext) {
 		return ext
 	}
 	return ""
