@@ -295,7 +295,7 @@ func checkModule(dir string, args []string, out, errw io.Writer) int {
 	}
 	if np, err := modhost.Notes(r); err == nil {
 		if why := afresh(np, code, d.MinTempo, d.MaxTempo); why != "" {
-			fmt.Fprintf(out, "  warning: run afresh (\"afresh\": true) it does not begin as it did at first: %s\n", why)
+			fmt.Fprintf(out, "  warning: a later susynth may ask for a set to begin afresh (\"afresh\": true in run), and this one does not begin as it did at first: %s\n", why)
 		}
 	}
 	return 0
