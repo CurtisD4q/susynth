@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/modhost"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/runner"
+	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
@@ -149,6 +151,7 @@ func onTheShelf(t *testing.T, folder string) {
 	if notes != 16 && notes != 15 { // one each quarter of a second
 		t.Errorf("%d notes in four seconds", notes)
 	}
+	samplesAsItPlays(t, p)
 	// its module is taken away: what is loaded goes on, and that is said
 	if err := modules.Remove(modules.Dir(), "rounds"); err != nil {
 		t.Fatal(err)
@@ -246,5 +249,43 @@ func TestAModulesOwnVoices(t *testing.T) {
 	said := p.(interface{ Said() []lang.Event }).Said()
 	if len(said) != 1 || said[0].Line != 9 || said[0].Text != "there is no sample called nothing" {
 		t.Errorf("the set was told %+v", said)
+	}
+}
+
+// samplesAsItPlays puts a sample in the samples folder as a set plays, and takes it out again: the set
+// knows of it as it is run again.
+func samplesAsItPlays(t *testing.T, p lang.Player) {
+	t.Helper()
+	dir := t.TempDir()
+	put := func(name string) {
+		t.Helper()
+		b := []byte("RIFF\x2c\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00\x77\x01\x00\x02\x00\x10\x00data\x08\x00\x00\x00\x00\x10\x00\x20\x00\x10\x00\x00")
+		if err := os.WriteFile(filepath.Join(dir, name), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("other.wav")
+	if _, n, err := synth.LoadSamples(dir); n != 1 || err != nil {
+		t.Fatal(n, err)
+	}
+	t.Cleanup(func() { synth.LoadSamples(filepath.Join(dir, "none")) })
+	runs, said := 0, p.(interface{ Said() []lang.Event }).Said
+	lacks := func() bool {
+		t.Helper()
+		said()
+		runs++ // another text each time, as one that is edited
+		if err := p.Update("tempo 120\nlead:\n hit tocka\n rest 1" + strings.Repeat("\n", runs)); err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(said(), func(e lang.Event) bool { return e.Text == "there is no sample called tocka" })
+	}
+	if !lacks() {
+		t.Error("a sample there is none of is not said to be missing")
+	}
+	if put("tocka.wav"); lacks() {
+		t.Error("a sample that was put in the folder is not there as the set is run again")
+	}
+	if os.Remove(filepath.Join(dir, "tocka.wav")); !lacks() {
+		t.Error("one that was taken out of it is there yet")
 	}
 }

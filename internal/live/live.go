@@ -877,6 +877,9 @@ func (s *Seq) try(set int, code string, samples []sample, play bool) error {
 	if trial == nil {
 		return errors.New(s.in().title() + " is not running")
 	}
+	if runner.GivesNotes(s.in().Runner) { // before the set is given to what plays it, with nobody waiting for the disk there
+		synth.LookAtFolder()
+	}
 	return trial.TryOf(set, code, play, func(has map[string]bool, add runner.AddSample) error {
 		for _, sm := range samples {
 			if !has[sm.name] {
