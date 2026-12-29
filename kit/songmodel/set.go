@@ -159,7 +159,27 @@ func SetOf(code string, r lang.Reading, d lang.Description, isFX func(name strin
 	for _, sec := range s.Song.Sections {
 		s.Score.Bars[sec.Name] = sec.Bars
 	}
+	if d.Kind == lang.Notes {
+		s.notesTempo(r.Tempo, d.StartTempo)
+	}
 	return s
+}
+
+// notesTempo is the tempo of a set in a language that gives its notes itself, which it is played at, and so
+// what its bars are counted by: the one that its code names, or else that of a bpm line, or
+// else what such a set starts at (0: the program's own). A section's own is not one of
+// these: the language is told a tempo as the set is run, and not as a section begins. Its
+// line stays (Section.TempoLine), and does nothing.
+func (s *Set) notesTempo(code, start float64) {
+	switch {
+	case code > 0:
+		s.Tempo = code
+	case s.Tempo == 0:
+		s.Tempo = start
+	}
+	for i := range s.Song.Sections {
+		s.Song.Sections[i].Tempo = 0
+	}
 }
 
 // PartAt is the part line (from 1) is in.
