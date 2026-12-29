@@ -684,7 +684,7 @@ var helpLines = []helpLine{
 	{key: "Alt+l", text: "the session log (errors, and what {Lang} refused) in the right pane; Alt+↑↓ scrolls"},
 	{key: "Alt+- / =", text: "level of the {part} the cursor is in"},
 	{key: "Alt+, / .", text: "close / open a filter on the {part} the cursor is in (Alt+< / > in big steps)"},
-	{key: "Ctrl+↑↓", text: "nudge the number under the cursor; while playing it is heard on the next bar"},
+	{key: "Ctrl+↑↓", text: "nudge the number under the cursor; while playing it is heard on the next bar", own: "nudge the number under the cursor; while playing it is heard when {Lang} takes the change"},
 	{text: "Shift+Ctrl+↑↓ moves it 10×. Alt+↑ / Alt+↓ do the same where Ctrl+↑↓ is taken (macOS)."},
 	{key: "Alt+r  0-9", text: "the right-hand pane: 7 the arrangement · 8 automation · 9 the MIDI device · 1 Tracks · 2 piano roll · 3 Mixer · 4 log · 5 Sounds · 6 Plug-ins · 0 none, the code alone · + - next / previous"},
 	{key: "Alt+c", text: "the right-hand pane takes the keys (Tracks: ↑↓ choose a track, then u s ←→ , . k); Esc gives them back"},
