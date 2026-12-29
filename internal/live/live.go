@@ -1512,7 +1512,19 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 	}
 	s.triedSaid() // of what was tried before
 	if err := s.try(set, glCode, samples, true); err != nil {
-		return append(out, s.in().refusal(glCode, err)), false
+		no := s.in().refusal(glCode, err)
+		if all && no.Line > 0 && !strings.HasSuffix(no.Text, " more)") { // a language may say one as it is run, and all as it reads
+			more := 0
+			for _, m := range s.in().Reader().Read(code).Mistakes {
+				if !m.Warning && m.Line != no.Line {
+					more++
+				}
+			}
+			if more > 0 {
+				no.Text += fmt.Sprintf(" (and %d more)", more)
+			}
+		}
+		return append(out, no), false
 	}
 	if !all {
 		return out, true

@@ -151,3 +151,26 @@ func (s *shortOf) Until(to float64, most int) (lang.Given, error) {
 	s.gave = g.UpTo >= s.at
 	return g, err
 }
+
+// first is rounds that names the first of its mistakes alone as a set is run.
+type first struct{ *rounds.Player }
+
+func (f first) Run(r lang.Run) ([]lang.Mistake, error) {
+	ms, err := f.Player.Run(r)
+	return ms[:min(1, len(ms))], err
+}
+
+// A set that is refused for one thing, with more wrong in it, is said to have more.
+func TestARefusalSaysThatThereIsMore(t *testing.T) {
+	if _, err := modtest.Glicol.Source(); err != nil {
+		t.Skip(err)
+	}
+	s := NewIn(ahead.Runner(rounds.New(), func() (lang.NotePlayer, io.Closer, error) { return first{rounds.New()}, nil, nil }, ahead.Options{}), engine.New(), testCache)
+	defer s.Close()
+	if ns := s.Check("lead:\n  play sixty\n  nothing such\n"); len(ns) != 1 || ns[0].Line != 2 || !strings.HasSuffix(ns[0].Text, " (and 1 more)") {
+		t.Errorf("two mistakes: %+v", ns)
+	}
+	if ns := s.Check("lead:\n  play sixty\n"); len(ns) != 1 || strings.Contains(ns[0].Text, "more") {
+		t.Errorf("one: %+v", ns)
+	}
+}

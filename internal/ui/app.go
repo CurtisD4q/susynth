@@ -1301,10 +1301,7 @@ func (a *App) pollSeq() {
 			for i := n.First - 1; i <= n.Last-1; i++ {
 				a.marks[i] = true
 			}
-			msg := fmt.Sprintf("running lines %d–%d", n.First, n.Last)
-			if n.When != "" {
-				msg += " on the next " + n.When
-			}
+			msg := a.runningSays(n)
 			if time.Since(a.statusAt) < 2*time.Second && !a.statusErr {
 				// what the person just did (a nudge, going live) stays on the
 				// message row; the log has this too
