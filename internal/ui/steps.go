@@ -293,7 +293,7 @@ func (a *App) stepKey(k key, t engine.TrackView, page bool) {
 		line, col := g.CellAt(i)
 		edits, said, ok := writer.SlideNotes(r.Before().Text(), line, col, col)
 		if ok && r.Edit(edits) != nil {
-			said, ok = a.language().Describe().Name+" gave a change that does not fit the set", false
+			said, ok = a.language().Describe().Titled()+" gave a change that does not fit the set", false
 		}
 		if !ok {
 			a.say(said, true)

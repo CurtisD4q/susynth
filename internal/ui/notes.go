@@ -145,7 +145,7 @@ func (a *App) slideNotes() {
 	r := a.rewriting()
 	edits, said, ok := writer.SlideNotes(r.Before().Text(), row+1, from, to)
 	if ok && r.Edit(edits) != nil {
-		said, ok = a.language().Describe().Name+" gave a change that does not fit the set", false
+		said, ok = a.language().Describe().Titled()+" gave a change that does not fit the set", false
 	}
 	if !ok {
 		a.say(said, true)

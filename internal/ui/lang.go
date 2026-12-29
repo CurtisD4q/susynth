@@ -297,7 +297,7 @@ func (a *App) example(kind, name string) string {
 
 // cannot says that the set's language has no way to do what was asked.
 func (a *App) cannot(what string) {
-	a.say(a.language().Describe().Name+" has no way to "+what, true)
+	a.say(a.language().Describe().Titled()+" has no way to "+what, true)
 }
 
 // grid is the steps of a part, in a language that writes notes as steps;
@@ -306,7 +306,7 @@ func (a *App) grid(set *songmodel.Set, part string) songmodel.Grid {
 	if s, ok := a.stepper(); ok {
 		return s.Grid(set.Text(), part)
 	}
-	return songmodel.Grid{Part: part, Speed: 1, Why: a.language().Describe().Name + " does not write its notes as steps"}
+	return songmodel.Grid{Part: part, Speed: 1, Why: a.language().Describe().Titled() + " does not write its notes as steps"}
 }
 
 // keptTakes are the takes kept for a part, and the one it plays now; none

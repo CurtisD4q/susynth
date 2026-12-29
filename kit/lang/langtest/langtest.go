@@ -50,6 +50,9 @@ func Check(t *testing.T, r lang.Reader, sets ...string) {
 	if !(d.MinTempo > 0 && d.MaxTempo > d.MinTempo) {
 		t.Errorf("its tempos are %v to %v", d.MinTempo, d.MaxTempo)
 	}
+	if d.StartTempo != 0 && !(d.StartTempo >= d.MinTempo && d.StartTempo <= d.MaxTempo) {
+		t.Errorf("a set starts at %v, and its tempos are %v to %v", d.StartTempo, d.MinTempo, d.MaxTempo)
+	}
 	if d.Version != "" && len(d.Versions) > 0 && !slices.Contains(d.Versions, d.Version) {
 		t.Errorf("its version %s is not one of %v", d.Version, d.Versions)
 	}

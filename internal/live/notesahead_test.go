@@ -469,3 +469,41 @@ func TestALanguageWithVoicesOfItsOwn(t *testing.T) {
 		t.Errorf("a part given an instrument is from %v to %v", lo, hi)
 	}
 }
+
+// A set in a language of notes is played at the tempo that its bars are counted by: a bpm line's, and the code's own where it
+// names one; in any time, and in a section with a tempo line too, which does nothing.
+func TestTheTempoAndTheBarsOfALanguageOfNotesAgree(t *testing.T) {
+	if _, err := modtest.Glicol.Source(); err != nil {
+		t.Skip(err)
+	}
+	in := ahead.Runner(rounds.New(), openRounds, ahead.Options{})
+	const lead = "lead:\n  play 60 for 0.1\n  rest 1\n"
+	for set, bpm := range map[string]float64{
+		"# bpm 90\n" + lead:             90,
+		"# bpm 90\n# time 3/4\n" + lead: 90,
+		"tempo 60\n# bpm 90\n" + lead:   60,
+		"# section a 1 bars: lead\n# section b 1 bars: lead\n# b tempo 180\n# bpm 90\n" + lead: 90,
+	} {
+		e := engine.New()
+		var at []float64
+		if _, err := RenderNotesIn(in, e, testCache, set, 6, func([]float32) error { return nil }, func(block int64, ns []engine.ChainNote) {
+			for _, n := range ns {
+				at = append(at, float64(block+int64(n.Frame))/engine.SampleRate)
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if e.BPM() != bpm {
+			t.Errorf("the bars go at %v, and not %v, of\n%s", e.BPM(), bpm, set)
+		}
+		for i := 1; i < len(at); i++ {
+			if d := at[i] - at[i-1] - 60/bpm; d < -0.001 || d > 0.001 {
+				t.Errorf("notes at %v, and not %v apart, of\n%s", at, 60/bpm, set)
+				break
+			}
+		}
+		if len(at) < 6 {
+			t.Errorf("%d notes, of\n%s", len(at), set)
+		}
+	}
+}
