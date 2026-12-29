@@ -55,8 +55,8 @@ FROM AN IDEA
   susynth guide agents             all of this for an AI agent, turn by turn
   susynth guide mixing             a clear mix in five steps, for a beginner
 
-  The set is written in Glicol and its sounds are made with effects, so compose and
-  part need two modules, Glicol and Sonic Pi. susynth modules says which modules are
+  The set is written in {Lang} and its sounds are made with effects, so compose and
+  part need two modules, {Lang} and Sonic Pi. susynth modules says which modules are
   here, and where to get one that is not.
 
 THE STEPS
