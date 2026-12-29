@@ -205,12 +205,10 @@ type App struct {
 	plugFold    map[string]map[string]bool      // groups opened or closed by hand, by plug-in
 	plugOver    map[string]plugOverride         // what the person changed of a plug-in's layout
 
-	log       []logLine         // session log: errors, puts, cues, what you did
-	logOff    int               // rows above the newest (messages, where Mint breaks them); 0 keeps the latest in view
-	logOf     logSeen           // the log that logKept is of
-	logKept   map[int]brokenLog // it in rows, by the columns they have (logRowsFor)
-	logRows   int               // the rows the whole log takes as last drawn, 0 where Mint breaks them
-	status    string            // the message row; it does not expire
+	log       []logLine // session log: errors, puts, cues, what you did
+	logOff    int       // rows above the newest (messages, where Mint breaks them); 0 keeps the latest in view
+	logRows   int       // the rows the whole log takes as last drawn, 0 where Mint breaks them
+	status    string    // the message row; it does not expire
 	statusErr bool
 	statusAt  time.Time
 	starting  time.Time // until then, or a key, what went wrong at the start stays on the message row

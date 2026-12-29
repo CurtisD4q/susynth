@@ -25,7 +25,8 @@ type logLine struct {
 	At   time.Time
 	Kind string // "err", "log", "info"
 	Text string
-	Line int // 1-based source line, 0 if none
+	Line int              // 1-based source line, 0 if none
+	rows map[int][]string // Text in rows, by their columns (in)
 }
 
 func isLogScroll(k key) bool {

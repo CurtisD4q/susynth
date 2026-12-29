@@ -123,32 +123,41 @@ func TestTheLogsRowsAreKept(t *testing.T) {
 		say("before " + strings.Repeat("nine chars ", 10))
 	}
 	drawnLog(a, 60, 10)
-	first := &a.logKept[49].entries[0]
-	drawnLog(a, 60, 10)
-	if drawnLog(a, 60, 10); &a.logKept[49].entries[0] != first {
-		t.Error("broken into rows again with nothing new")
+	first := &a.log[200].rows[49][0]
+	say("one more")
+	if drawnLog(a, 60, 10); &a.log[200].rows[49][0] != first {
+		t.Error("broken into rows again for something said after it")
 	}
 	say("newest")
 	a.log = a.log[1:] // as many as there were
 	if got := drawnLog(a, 60, 10); !strings.HasSuffix(got[9], "newest") {
 		t.Errorf("what is said is not seen: %q", got[9])
 	}
-	if got := drawnLog(a, 100, 10); !strings.Contains(got[8], "nine chars") || strings.Contains(got[8], "…") {
+	if got := drawnLog(a, 100, 10); !strings.Contains(got[7], "nine chars") || strings.Contains(got[7], "…") {
 		t.Errorf("in a wider pane: %q", got[8])
 	}
 }
 
-// The log is broken into rows when it or the pane changes, and not at each
-// frame.
+// Something is said before each drawing, as a set that prints does.
 func BenchmarkTheLog(b *testing.B) {
-	for name, text := range map[string]string{"short": "ran lines 1-20", "long": strings.Repeat("nine chars ", 40)} {
+	long := strings.Repeat("nine chars ", 40)
+	for name, text := range map[string]func(i int) string{
+		"short":     func(int) string { return "ran lines 1-20" },
+		"long1in4":  func(i int) string { return map[bool]string{true: long, false: "ran lines 1-20"}[i%4 == 0] },
+		"long":      func(int) string { return long },
+		"very long": func(int) string { return strings.Repeat(long, 10) },
+	} {
 		b.Run(name, func(b *testing.B) {
 			a := testApp()
+			n := 0
+			say := func() { a.addLog("log", text(n), 0); n++ }
 			for range 400 {
-				a.log = append(a.log, logLine{At: time.Now(), Kind: "log", Text: text})
+				say()
 			}
 			p := mint.NewPaint(60, 30)
+			a.paintLog(p)
 			for b.Loop() {
+				say()
 				a.paintLog(p)
 			}
 		})

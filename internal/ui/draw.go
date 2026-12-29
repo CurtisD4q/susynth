@@ -5,9 +5,9 @@ import (
 	"github.com/CurtisD4q/min-base/clean"
 	mint "github.com/CurtisD4q/min-kit"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/CurtisD4q/susynth/internal/engine"
@@ -257,77 +257,75 @@ func (a *App) paintLog(p *mint.Paint) {
 	if w < 60 {
 		timeW = len("04:05")
 	}
-	room := 0
-	if whole {
-		room = w - timeW - 3
-	}
-	rows := a.logRowsFor(room)
-	a.logRows = 0
-	if whole {
-		a.logRows = len(rows.entries)
-	}
-	a.logOff = min(a.logOff, a.logMost())
 	if !whole {
-		p.Journal(rows.entries, mint.JournalOpts{Back: a.logOff, NarrowW: logNarrowW, ShortH: logShortH})
+		entries := make([]mint.JournalEntry, len(a.log))
+		for i, l := range a.log {
+			entries[i] = l.entry(l.Text)
+		}
+		a.logRows = 0
+		a.logOff = min(a.logOff, a.logMost())
+		p.Journal(entries, mint.JournalOpts{Back: a.logOff, NarrowW: logNarrowW, ShortH: logShortH})
 		return
 	}
-	end := len(rows.entries) - a.logOff
-	from := max(0, end-h) // only those that can be seen
-	p.Journal(rows.entries[from:end], mint.JournalOpts{NarrowW: logNarrowW, ShortH: logShortH})
+	room := w - timeW - 3
+	a.logRows = 0
+	for i := range a.log {
+		a.logRows += len(a.log[i].in(room))
+	}
+	a.logOff = min(a.logOff, a.logMost())
+	// the rows that can be seen, from the last up
+	var entries []mint.JournalEntry
+	var goesOn []bool // whether each goes on with the one above
+	under := a.logOff // rows that are below the pane
+	for i := len(a.log) - 1; i >= 0 && len(entries) < h; i-- {
+		rows := a.log[i].in(room)
+		for j := len(rows) - 1; j >= 0 && len(entries) < h; j-- {
+			if under > 0 {
+				under--
+				continue
+			}
+			entries, goesOn = append(entries, a.log[i].entry(rows[j])), append(goesOn, j > 0)
+		}
+	}
+	slices.Reverse(entries)
+	slices.Reverse(goesOn)
+	p.Journal(entries, mint.JournalOpts{NarrowW: logNarrowW, ShortH: logShortH})
 	// a line that goes on has no time and no mark of its own
-	for y, on := range rows.goesOn[from:end] {
+	for y, on := range goesOn {
 		if on {
 			p.Text(0, y, strings.Repeat(" ", timeW+2), mint.RoleText)
 		}
 	}
 }
 
-// brokenLog is the log in rows of so many columns: goesOn says of each
-// whether it goes on with the one above.
-type brokenLog struct {
-	entries []mint.JournalEntry
-	goesOn  []bool
+// entry is a row of a message as Mint draws it.
+func (l *logLine) entry(row string) mint.JournalEntry {
+	kind := mint.JournalPlain
+	switch l.Kind {
+	case "err":
+		kind = mint.JournalError
+	case "info":
+		kind = mint.JournalInfo
+	}
+	return mint.JournalEntry{At: l.At, Kind: kind, Text: row}
 }
 
-// logRowsFor is the log with each message that is longer than room broken
-// into rows, or as it is where room is 0. It is kept, for each width a pane or
-// a window has, until something is said.
-func (a *App) logRowsFor(room int) brokenLog {
-	if of := (logSeen{len(a.log), a.log[0].At, a.log[len(a.log)-1]}); of != a.logOf || a.logKept == nil || len(a.logKept) > 8 {
-		a.logOf, a.logKept = of, map[int]brokenLog{}
+// in is a message in rows of so many columns. They are kept with it, for each
+// width a pane or a window has, so that each message is broken once and what
+// is said after it breaks none again.
+func (l *logLine) in(room int) []string {
+	if rows, ok := l.rows[room]; ok {
+		return rows
 	}
-	if b, ok := a.logKept[room]; ok {
-		return b
+	rows := []string{l.Text}
+	if len(l.Text) > room && wide(l.Text) > room {
+		rows = wrapWhole(clean.Line(l.Text), room, 2)
 	}
-	var entries []mint.JournalEntry
-	var goesOn []bool // whether each goes on with the one above
-	for _, l := range a.log {
-		kind := mint.JournalPlain
-		switch l.Kind {
-		case "err":
-			kind = mint.JournalError
-		case "info":
-			kind = mint.JournalInfo
-		}
-		rows := []string{l.Text}
-		if room > 0 && len(l.Text) > room && wide(l.Text) > room {
-			rows = wrapWhole(clean.Line(l.Text), room, 2)
-		}
-		for i, row := range rows {
-			entries = append(entries, mint.JournalEntry{At: l.At, Kind: kind, Text: row})
-			goesOn = append(goesOn, i > 0)
-		}
+	if l.rows == nil || len(l.rows) > 4 { // no more widths than are open at once
+		l.rows = map[int][]string{}
 	}
-	b := brokenLog{entries, goesOn}
-	a.logKept[room] = b
-	return b
-}
-
-// logSeen tells one state of the log from another.
-type logSeen struct {
-	n     int
-	first time.Time
-	last  logLine
+	l.rows[room] = rows
+	return rows
 }
 
 // soundName shows what a track last played in readable form.
@@ -459,7 +457,7 @@ func refusalRows(errs []codeErr, w, most, room int) []string {
 // row is broken where the row ends.
 func wrapWhole(s string, w, indent int) []string {
 	var rows []string
-	cur := []rune{}
+	cur, cols := []rune{}, 0 // the row being filled, and its columns
 	room := func() int {
 		if len(rows) == 0 {
 			return w
@@ -471,20 +469,20 @@ func wrapWhole(s string, w, indent int) []string {
 			cur = append([]rune(strings.Repeat(" ", indent)), cur...)
 		}
 		rows = append(rows, string(cur))
-		cur = cur[:0:0]
+		cur, cols = cur[:0:0], 0
 	}
 	for _, word := range strings.Fields(s) {
 		r := []rune(word)
-		if len(cur) > 0 && wide(string(cur))+1+wide(word) > room() {
+		if len(cur) > 0 && cols+1+wide(word) > room() {
 			flush()
 		}
 		for wide(string(r)) > room() { // longer than a row: broken at its end
 			if len(cur) > 0 {
 				flush()
 			}
-			n, cols := 0, 0 // the letters that fit: some are two columns wide
-			for n < len(r) && (n == 0 || cols+wide(string(r[n])) <= room()) {
-				cols += wide(string(r[n]))
+			n, took := 0, 0 // the letters that fit: some are two columns wide
+			for n < len(r) && (n == 0 || took+wide(string(r[n])) <= room()) {
+				took += wide(string(r[n]))
 				n++
 			}
 			cur = append(cur, r[:n]...)
@@ -493,8 +491,10 @@ func wrapWhole(s string, w, indent int) []string {
 		}
 		if len(cur) > 0 {
 			cur = append(cur, ' ')
+			cols++
 		}
 		cur = append(cur, r...)
+		cols += wide(string(r))
 	}
 	if len(cur) > 0 {
 		flush()
