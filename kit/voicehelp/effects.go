@@ -2,6 +2,7 @@ package voicehelp
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -33,10 +34,19 @@ type Effects interface {
 // each time.
 type Sized interface {
 	Effects
-	// Holds is how many bytes the effect that ev opens holds, for one part.
+	// Holds is how many bytes the effect that ev opens holds, for one part. It is asked again
+	// with the options as they are, for one that is changed: it may hold more then.
 	Holds(ev lang.Event) int64
 	// Most is how many all of a player's may hold, and what a person can do who has asked for more, as a sentence.
 	Most() (bytes int64, advice string)
+}
+
+// Releaser is an Effect that is told when it is done with: it is not asked anything after
+// that, and what it holds can be used for another. It is told on the thread that makes the
+// sound, or, for one that was never heard, on another.
+type Releaser interface {
+	Effect
+	Release()
 }
 
 // Effect is an effect as it runs, for one part. It is asked on the thread that
@@ -155,7 +165,48 @@ func (r *room) move(to *int64) {
 	}
 }
 
+// ahead is the part of what the effects may hold, over it, for those that are made before their
+// moment, of which some may turn out to have no room.
+const ahead = 4
+
+// fits reports whether a unit can be made before its moment.
+func (g *graph) fits(u *unit) bool {
+	return u.room.bytes <= g.most+g.most/ahead-g.held-g.early
+}
+
+// holds is how many bytes a unit's effect holds with its options as they are now, and those given
+// too. It is never said to hold less than it did.
+func (g *graph) holds(u *unit, more ...lang.Option) int64 {
+	ev := u.of.ev
+	ev.Options = slices.Clone(ev.Options)
+	for _, name := range sorted(u.of.now) {
+		ev.Options = append(ev.Options, lang.Option{Name: name, Value: u.of.now[name]})
+	}
+	ev.Options = append(ev.Options, more...)
+	return max(u.room.bytes, g.sized.Holds(ev))
+}
+
+// letGo is for a unit that is done with.
+func (u *unit) letGo() {
+	if r, ok := u.fx.(Releaser); ok {
+		r.Release()
+	}
+	u.fx = nil
+	if m := u.made; m != nil { // it was not heard, and may be being made yet
+		u.made = nil
+		go func() {
+			<-m.done
+			if r, ok := m.fx.(Releaser); ok {
+				r.Release()
+			}
+		}()
+	}
+}
+
 func (g *graph) forget() {
+	for _, u := range g.units {
+		u.letGo()
+	}
 	clear(g.effects)
 	g.held, g.early = 0, 0
 	g.units = nil
@@ -232,8 +283,8 @@ func (g *graph) unit(e *opened, slot int, at int64) *unit {
 		return m
 	}
 	if g.sized != nil {
-		if u.room.bytes = max(0, g.sized.Holds(ev)); u.room.bytes > g.most-g.held-g.early {
-			return u // there may be room as it begins, and it is made then
+		if u.room.bytes = max(0, g.sized.Holds(ev)); !g.fits(u) {
+			return u // it is made when there is room (run), or as it begins
 		}
 		u.room.move(&g.early)
 	}
@@ -245,6 +296,12 @@ func (g *graph) unit(e *opened, slot int, at int64) *unit {
 func (g *graph) place(u *unit) bool {
 	if g.sized == nil {
 		return true
+	}
+	if u.of.changes > 0 {
+		was := u.room.of
+		u.room.move(nil)
+		u.room.bytes = g.holds(u)
+		u.room.move(was)
 	}
 	if u.room.bytes > g.most-g.held {
 		u.room.move(nil)
@@ -264,6 +321,23 @@ func (g *graph) change(id, at int64, options []lang.Option) bool {
 	if e.now == nil {
 		e.now = map[string]float64{}
 	}
+	var full []*unit // those that would hold more, for which there is no room
+	if g.sized != nil {
+		for _, slot := range slices.Sorted(maps.Keys(e.units)) {
+			u := e.units[slot]
+			if !u.begun || u.room.of == nil {
+				continue
+			}
+			to := g.holds(u, options...)
+			if to-u.room.bytes > g.most-g.held {
+				full = append(full, u)
+				g.wrong(e.ev.Line, fmt.Sprintf("there is no room for what the effect :%s is changed to: a set's effects may hold %d MB, and it stays as it was. %s", e.ev.Voice, g.most>>20, g.advice))
+				continue
+			}
+			g.held += to - u.room.bytes
+			u.room.bytes = to
+		}
+	}
 	e.changes++
 	for _, o := range options {
 		if o.Name == "kill" && o.Value != 0 {
@@ -272,7 +346,7 @@ func (g *graph) change(id, at int64, options []lang.Option) bool {
 		e.now[o.Name] = o.Value
 	}
 	for _, u := range e.units {
-		if u.begun {
+		if u.begun && !slices.Contains(full, u) {
 			u.changes = append(u.changes, change{at, options})
 		}
 	}
@@ -296,6 +370,7 @@ func (g *graph) begin(u *unit, at int64, wrong func(int, string)) {
 			<-u.made.done
 			u.fx, why = u.made.fx, u.made.wrong
 		} else {
+			u.letGo()
 			why = fmt.Sprintf("there is no room for the effect :%s: a set's effects may hold %d MB. %s", u.of.ev.Voice, g.most>>20, g.advice)
 		}
 		u.made, u.make = nil, nil
@@ -415,9 +490,16 @@ func (g *graph) run(block int64, frames int, playing, coming func(*unit) bool, p
 		if u.gone = u.quiet && !inner && (u.of.ended || u.of.killed); u.gone {
 			delete(u.of.units, u.slot)
 			u.room.move(nil)
+			u.letGo()
 		}
 	}
 	g.units = slices.DeleteFunc(g.units, func(u *unit) bool { return u.gone })
+	for _, u := range g.units { // what had no room before its moment may have it now
+		if g.sized != nil && u.make != nil && u.made == nil && g.fits(u) {
+			u.room.move(&g.early)
+			u.made = u.make()
+		}
+	}
 	for id, e := range g.effects {
 		if e.ended && len(e.units) == 0 {
 			delete(g.effects, id)

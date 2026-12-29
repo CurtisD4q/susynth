@@ -271,6 +271,9 @@ func (p *served) run(src Source) {
 		if read.Era() == p.era&eraMask {
 			at = max(at, read.Frame())
 		}
+		if at > p.made {
+			p.skip(at)
+		}
 		n := min(min(p.upTo, at+AheadOf(p.rate))-p.made, Chunk)
 		if p.steps { // to the end of a block of its count: where an effect is cut is not to go by when this runs
 			n -= (p.made + n - p.base) % Block
@@ -281,6 +284,40 @@ func (p *served) run(src Source) {
 		}
 		p.wait(read)
 	}
+}
+
+// skip is for a helper that was held up, and is behind where susynth reads: what is past is
+// not made, as nobody hears it, and to make it first would keep all that comes late for as
+// long as that takes. It goes on a little after where susynth is, to be in time there. The
+// notes whose moment is past are left out, and that is said; what sounds goes on; and what changes or
+// ends an effect is done.
+func (p *served) skip(read int64) {
+	to := min(read+int64(p.rate)/50, p.upTo) // notes that are not given yet are still to come
+	if p.steps {
+		to -= (to - p.base) % Block
+	}
+	if to <= p.made {
+		return
+	}
+	for _, slot := range p.used { // the ring has what was there one round before
+		var none [2 * Chunk]float32
+		for at := max(p.made, to-RingFrames); at < to; at += Chunk {
+			p.mem.write(slot, at, none[:2*min(Chunk, to-at)])
+		}
+	}
+	left := 0
+	p.notes = slices.DeleteFunc(p.notes, func(n waiting) bool {
+		late := n.Kind == lang.EventNote && frameOf(n.At, p.rate) < to-int64(Late*float64(p.rate))
+		if late {
+			left++
+		}
+		return late
+	})
+	if left > 0 {
+		p.say("late", p.id, strconv.Itoa(left))
+	}
+	p.made = to
+	p.mem.setMade(MarkOf(p.era, to))
 }
 
 // wait sleeps until susynth has read on, or a line may have come.
