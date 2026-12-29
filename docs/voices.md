@@ -175,6 +175,24 @@ A language may open effects round some of its notes, and change a note or an eff
 A helper in Go gives its `Voices` a method `Effect` (`voicehelp.Effects`), and a `Voice` a method `Change`
 (`voicehelp.Changer`); `voicehelp.Serve` does the rest.
 
+## What a set sends
+
+A language may have the program send messages of its own, with two more kinds of `lang.Event`. They are not given to the helper that
+sounds the notes: susynth sends them, or does not.
+
+| Kind | What is in it |
+| --- | --- |
+| `midi` | `bytes`: one whole message as numbers, the status first: one to a channel, or clock, start, continue or stop. `port`: the MIDI port the code names, if it names one |
+| `osc` | `text`: the address, which starts with `/`. `values`: up to 64 arguments. `port`: `"host:port"`, or nothing for `127.0.0.1:4560` |
+
+A value is `{"number":0.5}`, sent as a 32-bit float, or `{"text":"go"}`; or it says its `type`: `int` (`number` is whole, 32 bits),
+`text` (it may be empty), `true` or `false`. A type that susynth does not know leaves the whole event out.
+
+- `port` is a wish. The person says where a set may send to, and the set is told, at its line, what does not go.
+- The end of a note is an event of its own, with its own time. susynth ends what a set began and did not end, when the set is stopped or
+  replaced, and never leaves out the end of a note for being late.
+- `lang.Event.SentWrong` says why an event is no message, and susynth asks it of every one.
+
 ## The memory
 
 Each player has one piece of memory with the helper, in the byte order of the computer. All of it is

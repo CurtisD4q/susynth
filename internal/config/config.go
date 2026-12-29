@@ -40,13 +40,16 @@ type Config struct {
 	// RollSteps moves the piano roll a whole cell at a time, not by eighths.
 	RollSteps bool `json:"roll_steps"`
 
-	Internal   bool   `json:"internal_synth"` // play through the built-in synth
-	Input      bool   `json:"audio_input"`    // live audio in, for sound_in and live_audio
-	OSC        bool   `json:"osc_enabled"`    // send notes to SuperDirt
-	OSCAddr    string `json:"osc_addr"`       // host:port
-	OSCIn      bool   `json:"osc_in"`         // take OSC messages in: /glicol sets numbers in the code
-	PluginDirs string `json:"plugin_dirs"`    // extra folders of CLAP plug-ins, as in a PATH
-	OSCInPort  int    `json:"osc_in_port"`    // the port they come in on
+	Internal bool   `json:"internal_synth"` // play through the built-in synth
+	Input    bool   `json:"audio_input"`    // live audio in, for sound_in and live_audio
+	OSC      bool   `json:"osc_enabled"`    // send notes to SuperDirt
+	OSCAddr  string `json:"osc_addr"`       // host:port
+	OSCIn    bool   `json:"osc_in"`         // take OSC messages in: /glicol sets numbers in the code
+	// OSCSets is an address beside this computer that sets may send OSC to, as a number
+	// ("": none).
+	OSCSets    string `json:"osc_from_sets,omitempty"`
+	PluginDirs string `json:"plugin_dirs"` // extra folders of CLAP plug-ins, as in a PATH
+	OSCInPort  int    `json:"osc_in_port"` // the port they come in on
 	// Cores is how many cores Glicol may play a set on: a set with more
 	// chains than one core plays is shared among them. 0 is as many as the
 	// computer has, up to four; 1 is one, as Glicol itself plays.

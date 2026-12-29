@@ -1082,6 +1082,11 @@ nodes play can go out as they are heard: to a MIDI output (one channel for each
 track, drums on channel 10) and to SuperDirt as OSC. With the internal synth off
 (Settings), only they play.
 .PP
+A set in Sonic Pi can send MIDI and OSC itself. MIDI goes to the MIDI output in
+Settings alone, and OSC to this computer, or to the one address given in
+Settings as
+.BR "OSC from sets" .
+.PP
 With
 .B OSC in
 on, OSC messages sent to the port it names set numbers in the code while it

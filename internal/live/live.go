@@ -606,6 +606,11 @@ func (s *Seq) Say(text string, warn bool) {
 	s.note(Note{Kind: "log", Warn: warn, Text: text})
 }
 
+// SayAt is Say for what a line of the code did (0: no line of it).
+func (s *Seq) SayAt(line int, text string, warn bool) {
+	s.note(Note{Kind: "log", Warn: warn, Line: line, Text: text})
+}
+
 // Notes returns and clears what happened since the last call.
 func (s *Seq) Notes() []Note {
 	s.mu.Lock()

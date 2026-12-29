@@ -183,8 +183,9 @@ func Text(a any) string {
 
 // Server listens for OSC on UDP and hands each message on.
 type Server struct {
-	conn *net.UDPConn
-	done chan struct{}
+	conn   *net.UDPConn
+	done   chan struct{}
+	unmark func()
 }
 
 // Listen starts listening on addr ("127.0.0.1:8000"). Each message comes
@@ -199,7 +200,7 @@ func Listen(addr string, got func(from string, m Msg)) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{conn: c, done: make(chan struct{})}
+	s := &Server{conn: c, done: make(chan struct{}), unmark: mark(c.LocalAddr().(*net.UDPAddr).Port)}
 	go func() {
 		defer close(s.done)
 		buf := make([]byte, 65536)
@@ -224,5 +225,6 @@ func Listen(addr string, got func(from string, m Msg)) (*Server, error) {
 func (s *Server) Close() error {
 	err := s.conn.Close()
 	<-s.done
+	s.unmark()
 	return err
 }

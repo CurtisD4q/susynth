@@ -1371,6 +1371,17 @@ func (a *App) finishPrompt(kind, name string) {
 		a.applyOutputs()
 		a.saveConfig()
 		return
+	case "oscsets":
+		if name = strings.TrimSpace(name); name != "" {
+			if _, err := setsAddr(name); err != nil {
+				a.say(err.Error(), true)
+				return
+			}
+		}
+		a.cfg.OSCSets = name
+		a.applyOutputs()
+		a.saveConfig()
+		return
 	case "midiin":
 		a.cfg.MidiIn, a.heldOff.MidiIn = name, ""
 		a.applyOutputs()
