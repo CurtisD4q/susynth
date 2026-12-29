@@ -188,8 +188,8 @@ func (h *Host) watch(l *voicehelp.Line) {
 	defer t.Stop()
 	type seen struct {
 		p     *voicehelp.Player
-		count uint32
-		still int // how many looks it has made nothing at
+		made  int64
+		still int // how many looks it has got no further at
 	}
 	last := map[*source]seen{}
 	for gone := false; !gone; {
@@ -210,14 +210,14 @@ func (h *Host) watch(l *voicehelp.Line) {
 			if p == nil {
 				continue
 			}
-			count, wants := p.Progress()
+			made, wants := p.Progress()
 			was := last[s]
 			// looks are counted, and not the time: where the whole computer
 			// slept, or susynth did, nothing hung
-			if was.p == p && was.count == count && wants {
+			if was.p == p && was.made == made && wants {
 				was.still++
 			} else {
-				was = seen{p: p, count: count}
+				was = seen{p: p, made: made}
 			}
 			last[s] = was
 			if was.still >= int(h.cfg.Hangs/look) {
