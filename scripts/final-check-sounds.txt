@@ -7,3 +7,15 @@ own,effect  through reverb, whose echoes come round one sample later since the S
 1.5.2-sets,template-house  its drums are samples, and the Glicol module has none since 0.6.0: silent there
 1.5.2-sets,template-lofi  its drums are samples, and the Glicol module has none since 0.6.0: silent there
 1.5.2-sets,template-techno  its drums are samples, and the Glicol module has none since 0.6.0: silent there
+1.5.2-ok,api_plate  it plays samples of glicol.org, and the Glicol module has none since 0.6.0: silent there
+1.5.2-ok,api_sp  it plays samples of glicol.org, and the Glicol module has none since 0.6.0: silent there
+1.5.2-ok,glicol_api_sp  it plays samples of glicol.org, and the Glicol module has none since 0.6.0: silent there
+1.5.2-ok,glicol_org_samples  it plays samples of glicol.org, and the Glicol module has none since 0.6.0: silent there
+1.5.2-ok,glicol_welcome  it plays samples of glicol.org, and the Glicol module has none since 0.6.0: silent there
+1.5.2-ok,glicolorg_demo_ambient_house  it plays samples of glicol.org, and the Glicol module has none since 0.6.0: silent there
+1.5.2-ok,glicolorg_demo_chaos  it plays samples of glicol.org, and the Glicol module has none since 0.6.0: silent there
+1.5.2-ok,glicolorg_demo_demo_0  it plays samples of glicol.org, and the Glicol module has none since 0.6.0: silent there
+1.5.2-ok,glicolorg_demo_mini_techno  it plays samples of glicol.org, and the Glicol module has none since 0.6.0: silent there
+1.5.2-ok,glicolorg_tour_samples  it plays samples of glicol.org, and the Glicol module has none since 0.6.0: silent there
+1.5.2-ok,spec_style  it plays samples of glicol.org, and the Glicol module has none since 0.6.0: silent there
+susynth-ok,glicol_org_samples  it plays samples of glicol.org, and the Glicol module has none since 0.6.0: silent there
