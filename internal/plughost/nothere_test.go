@@ -84,7 +84,13 @@ func TestAnEffectTheLanguageDoesNotTake(t *testing.T) {
 		t.Errorf("where it has none: %q", got)
 	}
 	// with the module that has them not added, the language takes none
-	if got := Unfit(nil, "reverb", true, effects, Buses{Takes: []string{}}); !strings.HasPrefix(got, "it is an effect the sonicpi module brings, and that module's effects are not here (susynth modules add; https://") {
-		t.Errorf("with no module: %q", got)
+	// or it takes them all the same, for the set to be told of the module
+	for _, takes := range [][]string{{}, {"reverb"}, nil} {
+		if got := Unfit(nil, "reverb", true, effects, Buses{Takes: takes, Here: []string{}}); !strings.HasPrefix(got, "it is an effect the sonicpi module brings, and that module's effects are not here (susynth modules add; https://") {
+			t.Errorf("with no module, and %q taken: %q", takes, got)
+		}
+	}
+	if got := Unfit(nil, "reverb", true, effects, Buses{Takes: []string{"reverb"}, Here: []string{"reverb"}}); !strings.HasPrefix(got, "it is no plug-in, and a bus has it") {
+		t.Errorf("with the module: %q", got)
 	}
 }
