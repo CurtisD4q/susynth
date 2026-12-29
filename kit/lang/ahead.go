@@ -121,7 +121,8 @@ type Event struct {
 
 	// A note's: Voice is what plays it, as the language names it. Drum is
 	// the drum or sample it strikes ("": it plays a pitch), Pitch its MIDI
-	// note, Level how hard it is played, above 0 and up to 1, and Length
+	// note (0 is the note 0, and not one that is not said; it is not read of a drum),
+	// Level how hard it is played, above 0 and up to 1, and Length
 	// how long it is held, in seconds (0 of either: not said). Options are
 	// what else the code says of it, for a voice that knows them.
 	Voice   string   `json:"voice,omitempty"`

@@ -107,7 +107,7 @@ With `"own":true` beside them it sounds samples of the person's own too (below).
 | `up_to` | every note before this time has now been given. There may be no notes with it |
 | `slot` | where in the memory the note's part sounds, 0 to 63. Several notes share one |
 | `at` | when it starts, in seconds from where the clock is 0. It never waits to be told so: the notes come about a quarter of a second before |
-| `voice`, `drum`, `pitch`, `level`, `length`, `options` | as the language gave them (`lang.Event`). One that is missing was not said, and the voice then has its own; `level` is above 0 and up to 1, `pitch` a MIDI note that need not be whole, `length` in seconds |
+| `voice`, `drum`, `pitch`, `level`, `length`, `options` | as the language gave them (`lang.Event`). `pitch` is a MIDI note that need not be whole, and one that is missing is the note 0. A `level` (above 0 and up to 1) or a `length` (in seconds) that is missing was not said, and the voice then has its own. [What 0 means](modules.md#what-0-means) has each field |
 | `own` | with true, `drum` is a sample that was handed over, whatever the helper has by that name |
 | `part`, `line`, `from`, `to` | which part, and where in the set. For `wrong` |
 | `id`, `into` | the note's number, if it may be changed, and that of the effect it plays into: below |

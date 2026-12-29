@@ -130,6 +130,45 @@ to mean something else, and never for what is added. How something is added, and
 - **The answer to `came` is empty.** One day it may hold something. Whatever is in it now, susynth passes over.
 - **How far ahead a language is asked** is susynth's to choose, and may change. Do not count on a quarter of a second.
 
+### What 0 means
+
+JSON leaves a number out where it is 0, so a field that is not there and one that is 0 are the same. For some that is a value like any
+other, and for some it is "not said". This is each number that crosses:
+
+| Of | Field | 0, or not there |
+| --- | --- | --- |
+| a description | `min_tempo`, `max_tempo` | not allowed: susynth refuses the language |
+| a reading | `tempo` | the set names none |
+| a part | `first`, `last` | not allowed: a line is counted from 1 |
+| a comment | `line` | not allowed |
+| a mistake | `line` | it is of the whole set |
+| a mistake, an event | `from`, `to` | `from` is a place, counted from 0. `to` 0: the whole line |
+| an event | `at` | a time: the start of the set |
+| an event | `line` | nobody knows where in the set |
+| an event | `pitch` | **a value: the MIDI note 0.** A note that a voice plays always has its pitch, and there is no "not said". That of a note with a `drum` is not read |
+| an event | `level` | not said: the note is as loud as the voice has it. A note that is to be silent is left out, or is given a level just above 0 |
+| an event | `length` | not said: the voice's own length, and a sample to its end |
+| an event | `id` | the note is never changed. Not allowed of an effect, its end and a change |
+| an event | `into` | into no effect |
+| an event | `tempo` | not allowed of a tempo; no other kind has it |
+| an event | `beats` | not said: the bar goes on as it was |
+| an option | `value` | a value. What is not said is an option that is not there |
+| what is given | `up_to` | a time: nothing has been given yet |
+| code to run | `at` | a time |
+| code to run | `tempo` | the program says none |
+| code to run | `lengths` | each is of a sample whose file does not say how long it is |
+| a question | `at`, `to` | a time |
+| a question | `most` | as many events as you like to give at once |
+| what came in | `at` | a time |
+| what came in | `channel` | it has none: it is a cue |
+| what came in | `number` | a value: the MIDI note 0, or the controller 0. A cue has none |
+| what came in | `level` | a value: a key was let go, or a knob is at its lowest |
+| a value | `number` | a value, where its `text` is empty |
+| a question, an answer | `interface` | from before it was said: read it as 1 |
+| an answer | `wire` | the same |
+| a note of the voices | `slot` | a value: the first |
+| an effect's name | `mix` | a value: nothing of the effect is heard |
+
 An `engine` is no part of it: what an engine is asked is Glicol's own, and a module of another name that lists one is refused.
 
 ## The commands
