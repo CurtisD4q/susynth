@@ -95,7 +95,8 @@ func build(src, repo, dir, out string) error {
 		return nil
 	}
 	const helper = "./cmd/susynth-sonicpi-fx"
-	if err := run(nil, "mod", "edit", "-replace=github.com/CurtisD4q/susynth="+repo, name); err != nil {
+	if err := run(nil, "mod", "edit", "-replace=github.com/CurtisD4q/susynth="+repo,
+		"-require=github.com/CurtisD4q/susynth/kit@v0.0.0", "-replace=github.com/CurtisD4q/susynth/kit="+filepath.Join(repo, "kit"), name); err != nil {
 		return err
 	}
 	if err := run(nil, "list", "-modfile="+name, "-mod=mod", "-deps", helper); err != nil {

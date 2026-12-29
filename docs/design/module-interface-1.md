@@ -163,7 +163,7 @@ a 2, for as long as is promised. I suggest two years, and never less than until 
 2.0.0 and its address does not end in `/v2`. The kit imports nothing of the rest of susynth, and nothing from outside but
 Go's own library (checked with `go list -deps`). So it could be a Go module of its own (`kit/go.mod`, tags `kit/v1.0.0`), with
 the same import paths. The one thing to mind is that `go test ./...` at the top then passes it by, so CI has to run it too.
-That can be done at any time; it is best done with the freeze.
+That can be done at any time; it is best done with the freeze. (Done: `kit/go.mod`, joined to the program by `go.work`.)
 
 **The test that holds it.** Four parts, each of which would fail on a mistake that the others let by:
 

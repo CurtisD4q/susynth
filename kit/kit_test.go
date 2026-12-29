@@ -1,6 +1,7 @@
 package kit_test
 
 import (
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -34,5 +35,19 @@ func TestTheKitNeedsOnlyItselfAndGo(t *testing.T) {
 	}
 	if n < 5 {
 		t.Fatalf("%d packages of the kit were listed:\n%s", n, out)
+	}
+}
+
+// The kit is a Go module of its own, and what is fetched of it is this folder: its licence
+// is to be there, and be susynth's.
+func TestTheKitHasItsLicence(t *testing.T) {
+	for _, name := range []string{"LICENSE", "NOTICE"} {
+		own, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if all, err := os.ReadFile("../" + name); err == nil && string(all) != string(own) {
+			t.Errorf("kit/%s is not as %s is", name, name)
+		}
 	}
 }

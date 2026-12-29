@@ -12,7 +12,7 @@ build:
 	for h in $(HELPERS); do CGO_ENABLED=0 go build -trimpath -o $$h ./cmd/$$h || exit 1; done
 
 test:
-	go vet ./... && CGO_ENABLED=1 go test -race ./...
+	go vet ./... ./kit/... && CGO_ENABLED=1 go test -race ./... ./kit/...
 
 run: build
 	./$(NAME) examples/first.glicol

@@ -45,6 +45,28 @@ jobs:
       - name: The tests, with the race detector
         run: scripts/race-part.sh ${{ matrix.part }}
 
+  # The kit is a Go module of its own (kit/go.mod), which ./... at the top passes by. It is
+  # tried with the race detector, and alone, as a language's repository gets it.
+  kit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: test -z "$(gofmt -l kit)"
+      - name: The kit's tests, with the race detector
+        run: go test -race -timeout 20m ./kit/...
+      - name: The kit alone
+        working-directory: kit
+        env:
+          GOWORK: "off"
+        run: go vet ./... && go mod tidy -diff
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.16.0
+          working-directory: kit
+
   # The extra checks in .golangci.yml.
   lint:
     runs-on: ubuntu-latest

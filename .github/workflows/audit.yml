@@ -31,20 +31,20 @@ jobs:
         run: test -z "$(gofmt -l $(git ls-files '*.go' ':!:vendor/'))"
       - name: go vet (Linux, macOS, and the Windows program)
         run: |
-          go vet ./...
-          GOOS=darwin CGO_ENABLED=0 go vet ./...
+          go vet ./... ./kit/...
+          GOOS=darwin CGO_ENABLED=0 go vet ./... ./kit/...
           GOOS=windows CGO_ENABLED=0 go vet ./cmd/susynth
       - name: staticcheck
-        run: staticcheck ./...
+        run: staticcheck ./... ./kit/...
       - name: dead code, tests included
         run: |
-          out=$(deadcode -test ./...)
+          out=$(deadcode -test ./... ./kit/...)
           echo "$out"
           test -z "$out"
       - name: dead code outside the tests (for reading, not failing)
-        run: deadcode ./... | sed 's/^/  /' || true
+        run: deadcode ./... ./kit/... | sed 's/^/  /' || true
       - name: unchecked errors (for reading, not failing)
-        run: errcheck -ignoretests ./... | grep -v 'Close()\|defer \|fs.Parse\|RemoveAll' | sed 's/^/  /' || true
+        run: errcheck -ignoretests ./... ./kit/... | grep -v 'Close()\|defer \|fs.Parse\|RemoveAll' | sed 's/^/  /' || true
 
   tests:
     runs-on: ubuntu-24.04
@@ -54,7 +54,7 @@ jobs:
         with:
           go-version: stable
       - name: Tests with the race detector
-        run: go test -race -count=1 -timeout 40m ./...
+        run: go test -race -count=1 -timeout 40m ./... ./kit/...
 
   program:
     runs-on: ubuntu-24.04
