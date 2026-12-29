@@ -611,3 +611,37 @@ func TestWhatSoundsEndsInTimeAfterAPause(t *testing.T) {
 		t.Errorf("the one that was over sounds: %v", to)
 	}
 }
+
+// Whether a note is in an effect goes by their times: one that begins after the effect's end
+// is played without it, and one before it goes through it, however the notes were given.
+func TestANoteAfterTheEndOfItsEffect(t *testing.T) {
+	l, _ := talk(t, &fxSteps{})
+	given := []Note{
+		effect(1, 0, 0, "times", by(0.5)),
+		into(1, 10, 0, 100, 100, 0.5),
+		into(1, 11, 0, 1990, 100, 0.5),
+		ends(1, 2000),
+		effect(2, 1, 2500, "times", by(0.5)), // opened in it too late
+		into(1, 12, 0, 10000, 100, 0.5),
+		into(2, 13, 0, 18000, 100, 0.5),
+	}
+	for _, pieces := range []int{1, 2, len(given)} {
+		p := open(t, l)
+		var got []float32
+		for i := 0; i < len(given); i += len(given) / pieces {
+			some := given[i:min(i+len(given)/pieces, len(given))]
+			end, upTo := 24000, 48000
+			if i+len(some) < len(given) {
+				upTo = int(math.Round(given[i+len(some)].At * rate))
+				end = upTo - upTo%480 - 1920 // what is certain to be made by then
+			}
+			if p.Give(some, float64(upTo)/rate); end > len(got) {
+				got = append(got, heard(t, p, int64(len(got)), end-len(got), 480, 0)[0]...)
+			}
+		}
+		at, to := edges(got)
+		if !slices.Equal(at, []int{100, 200, 1990, 2090, 10000, 10100, 18000, 18100}) || !slices.Equal(to, []float32{0.25, 0, 0.25, 0, 0.5, 0, 0.25, 0}) {
+			t.Errorf("given in %d: it changes at %v to %v", pieces, at, to)
+		}
+	}
+}

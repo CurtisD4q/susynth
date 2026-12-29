@@ -156,7 +156,7 @@ A language may open effects round some of its notes, and change a note or an eff
 | `kind` | What it says |
 | --- | --- |
 | `effect` | an effect opens, that notes play into by its `id`. `voice` is its name, and `into` the effect that it lies in |
-| `effect-end` | no more plays into it but notes that have been given. It rings on until it is over |
+| `effect-end` | no note that comes after this one plays into it: by the order of the events, not by when a line arrives. A later note with its `into` is played without it. Those before it are in it to their end, and it rings on until it is over |
 | `change` | the `options` of the note or the effect `id` change, from that moment |
 
 - A number (`id`, `into`) is above 0 and **below 2 to the 53rd** here. The language gives one below 2 to the 40th, and susynth adds to it which
@@ -222,6 +222,9 @@ longer one.
 **A mark** is an era in its top 24 bits and a frame in the 40 below. The first era is 0 and starts at
 frame 0. `restart` begins another. susynth takes nothing from an era that is not its own, so a mark
 of before says nothing after it.
+
+**`until` is how far the slot's sound has been made, and not where a note is to end**: while something sounds in the slot it goes up with `made`, and it stays where it is once the last of the sound has been written.
+Written ahead, as a note's own end, it does no harm: the part is shown as sounding until then.
 
 `until` is a plain frame, with no era, and **0 where nothing has sounded** since the last `restart`.
 

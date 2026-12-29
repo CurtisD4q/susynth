@@ -1,5 +1,7 @@
 # The trial: two modules, from the pages alone
 
+What came of it is in [trial-found.md](trial-found.md).
+
 Interface 1 is given out with susynth 2.1.0 and is then kept. Before that, two who have not read susynth each write a module from the pages. **What is tried is the pages and the
 interface, and not the makers.** Where they have to guess, or ask, the page is wrong.
 

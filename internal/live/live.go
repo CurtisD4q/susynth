@@ -673,7 +673,14 @@ func (s *Seq) tick() {
 	}
 	if n := s.Eng.TakeSFZMissed(); n > 0 && !s.sfzSaid {
 		s.sfzSaid = true
-		s.note(Note{Kind: "log", Text: "SFZ: each sample is read the first time its note is played, so a note's first playing may be missed"})
+		text := "each sample is read the first time it is played, so its first playing may be missed"
+		s.mu.Lock()
+		code := s.lastUserCode
+		s.mu.Unlock()
+		if slices.ContainsFunc(s.in().songOf(code).Plugs, func(u songmodel.PlugUse) bool { return u.SFZ }) {
+			text = "SFZ: each sample is read the first time its note is played, so a note's first playing may be missed"
+		}
+		s.note(Note{Kind: "log", Text: text})
 	}
 	if why, n := s.feed.takeSendErr(); n > 0 {
 		if n > 1 {
@@ -1509,7 +1516,19 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 	}
 	s.triedSaid() // of what was tried before
 	if err := s.try(set, glCode, samples, true); err != nil {
-		return append(out, s.in().refusal(glCode, err)), false
+		no := s.in().refusal(glCode, err)
+		if all && no.Line > 0 && !strings.HasSuffix(no.Text, " more)") { // a language may say one as it is run, and all as it reads
+			more := 0
+			for _, m := range s.in().Reader().Read(code).Mistakes {
+				if !m.Warning && m.Line != no.Line {
+					more++
+				}
+			}
+			if more > 0 {
+				no.Text += fmt.Sprintf(" (and %d more)", more)
+			}
+		}
+		return append(out, no), false
 	}
 	if !all {
 		return out, true
@@ -1748,6 +1767,11 @@ func renderNotes(s *Seq, code string, seconds float64, write func([]float32) err
 		}
 		return nil
 	}, write)
+	if err == nil { // it failed in the very last of it
+		if ferr := s.feed.takeErr(); ferr != nil {
+			err = fmt.Errorf("%s itself failed: %s", s.in().title(), firstLine(ferr.Error()))
+		}
+	}
 	if n := s.feed.takeSilenced(); n > 0 {
 		notes = append(notes, Note{Kind: "log", Warn: true, Text: fmt.Sprintf("%s gave %d samples that were not numbers; they were played as silence", s.in().title(), n)})
 	}
@@ -1854,6 +1878,14 @@ func (s *Seq) letPlugsGo(code string, host plugin.Host) {
 // ownTone is the tone a part of a language that gives notes plays, where
 // its set names no instrument for it: the words after "tone" in a plays line.
 const ownTone = "triangle decay 900"
+
+// everyKey are the MIDI notes, for the tone to be made ready at all of them.
+var everyKey = func() (keys []int) {
+	for k := range 128 {
+		keys = append(keys, k)
+	}
+	return keys
+}()
 
 // usePlugs gives the engine the plug-ins the code's comments name
 // (glicol.Plugs), and starts loading them. A comment that names a chain
@@ -2010,6 +2042,9 @@ func (s *Seq) usePlugs(code string) {
 			if cp.SFZ == nil && cp.Instrument == "" && !own {
 				if z, err := synth.ToneSFZ(ownTone); err == nil {
 					cp.SFZ, cp.Tone = z, true
+					// the first note may come with the next block, and which notes there are nobody
+					// knows before: all of them are made here. It takes some 40 ms, once
+					z.Warm(everyKey)
 				}
 			}
 			cp.Drums = true

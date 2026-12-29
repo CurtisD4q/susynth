@@ -459,9 +459,12 @@ func (p *served) take(g Given) {
 		case lang.EventEffect, lang.EventEffectEnd, lang.EventChange:
 			// one that is late is taken at once: else what is in an effect
 			// would play into nothing, or go on in one for ever
-			if n.Kind == lang.EventEffect {
+			switch n.Kind {
+			case lang.EventEffect:
 				p.graph.open(n.Event, frameOf(n.At, p.rate))
 				p.steps = p.steps || p.graph.makes != nil
+			case lang.EventEffectEnd:
+				p.graph.close(n.ID)
 			}
 			p.notes = append(p.notes, waiting{Note: n})
 			continue

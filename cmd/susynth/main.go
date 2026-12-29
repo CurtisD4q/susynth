@@ -30,6 +30,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/loudness"
 	"github.com/CurtisD4q/susynth/internal/midi"
+	"github.com/CurtisD4q/susynth/internal/modhost"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/packs"
 	"github.com/CurtisD4q/susynth/internal/paths"
@@ -211,7 +212,7 @@ func main() {
 		// is not told how to add a language to it
 		installed := code == 0 && os.Args[1] == "install"
 		if why := chosen.Why(); installed && why != nil {
-			fmt.Fprint(stdout, "\n"+noLanguage(why))
+			fmt.Fprint(stdout, "\n"+noLanguage(why, nil))
 		} else if installed {
 			warmAfterInstall(os.Args[1:])
 			askForStems(os.Args[1:])
@@ -221,7 +222,7 @@ func main() {
 	args := os.Args[1:]
 	tidyModules(stderr) // before anything looks for a module
 	if why := chosen.Why(); why != nil && needsLanguage(args) && !anothers(args) && !ofNone(args) && !(opensEditor(args) && chosen.Else() != nil) {
-		fmt.Fprint(stderr, noLanguage(why))
+		fmt.Fprint(stderr, noLanguage(why, args))
 		os.Exit(1)
 	}
 	// the effects of the modules the person has added, beside the
@@ -236,6 +237,7 @@ func main() {
 	// asked at every key: found once. Those a known module would bring are among
 	// them: a set that names one asks for an effect, and for no plug-in
 	songmodel.EffectNames = sync.OnceValue(func() []string { return modules.EffectNames(engine.EffectNames()) })
+	modhost.EffectsHere = engine.EffectNames
 	args, err := takeLang(args)
 	if err != nil {
 		fmt.Fprintln(stderr, "susynth:", err)

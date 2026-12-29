@@ -290,6 +290,8 @@ func (c *noteCheck) playable() error {
 			wrong = "its number is none"
 		case e.Into != 0 && numbers[e.Into] != lang.EventEffect:
 			wrong = "it plays into an effect that has not opened"
+		case e.Into != 0 && ended[e.Into]:
+			wrong = "it plays into an effect that has ended"
 		case e.Kind == lang.EventNote || e.Kind == lang.EventEffect:
 			if e.ID != 0 {
 				if numbers[e.ID] != "" {
