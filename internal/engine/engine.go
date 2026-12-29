@@ -204,9 +204,10 @@ type Engine struct {
 
 	glanced glance // what the screen was last given (glance.go)
 
-	rec    *WavWriter
-	recErr error           // why the recording stopped by itself
+	rec    *tape           // the recording that is being made (recorder.go)
 	loud   *loudness.Meter // how loud the output is, as it goes
+	endsMu sync.Mutex
+	ends   []*Ending // those stopped that are not on the disk yet. endsMu's
 
 	mixer mixerState
 
@@ -681,50 +682,6 @@ func (e *Engine) AdjustLevel(id int, delta float64) (float64, bool) {
 	return t.level, true
 }
 
-// StartRecording begins streaming the master output to path.
-func (e *Engine) StartRecording(path string) error {
-	w, err := NewWavWriter(path, SampleRate)
-	if err != nil {
-		return err
-	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.rec != nil {
-		e.rec.Close()
-	}
-	e.rec, e.recErr = w, nil
-	return nil
-}
-
-// RecordingFailed is why a recording stopped by itself (the disk filled,
-// the file went), once: nil when none has since it was last asked.
-//
-// It is asked before each drawing, and does not wait for the render: while
-// that has the lock, there is nothing to say yet.
-func (e *Engine) RecordingFailed() error {
-	if !e.mu.TryLock() {
-		return nil
-	}
-	defer e.mu.Unlock()
-	err := e.recErr
-	e.recErr = nil
-	return err
-}
-
-// StopRecording finalises the WAV and returns the recorded duration: with
-// an error, how much of it was kept.
-func (e *Engine) StopRecording() (time.Duration, error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.rec == nil {
-		return 0, nil
-	}
-	err := e.rec.Close()
-	d := time.Duration(e.rec.Frames()) * time.Second / SampleRate
-	e.rec = nil
-	return d, err
-}
-
 // The master stage (mixer.go) ends in a look-ahead limiter (limiter.go).
 // Output is float, full scale ±1.
 const (
@@ -795,10 +752,7 @@ func (e *Engine) renderInto(mix []float32) []float32 {
 	e.samples += int64(n)
 	e.loud.Write(out)
 	if e.rec != nil {
-		if err := e.rec.Write(out); err != nil {
-			e.rec.Close()
-			e.rec, e.recErr = nil, err // RecordingFailed tells it
-		}
+		e.rec.put(out)
 	}
 	e.prune()
 	return out
@@ -1328,10 +1282,7 @@ func (e *Engine) view() View {
 		v.LimiterGain = 1
 	}
 	v.Loudness = e.loud.ShortTerm()
-	if e.rec != nil {
-		v.Recording = true
-		v.RecTime = time.Duration(e.rec.Frames()) * time.Second / SampleRate
-	}
+	v.Recording, v.RecTime = e.recording()
 	heard := e.heardNow()
 	beat := e.beatAt(heard)
 	if !e.playing || beat < 0 {

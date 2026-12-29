@@ -149,6 +149,9 @@ func (w *WavWriter) Close() error {
 // recording has it. It gives the file it took. Two susynths that record in
 // the same second would otherwise write over each other's sound.
 func (e *Engine) StartNewRecording(path string) (string, error) {
+	if e.ending() >= MostEnding {
+		return "", errDiskBehind
+	}
 	base, ext := strings.TrimSuffix(path, filepath.Ext(path)), filepath.Ext(path)
 	for n := 2; ; n++ {
 		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)

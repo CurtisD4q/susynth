@@ -49,13 +49,13 @@ func TestARecordingThatStoppedNamesWhatItKept(t *testing.T) {
 	whole := func(s string) bool {
 		return len([]rune(s)) <= 78 && strings.Contains(s, "no space left on device") && !strings.Contains(s, filepath.Dir(a.recFile))
 	}
-	if s := a.recordingStopped(full); !whole(s) || !strings.Contains(s, "nothing was recorded") {
+	if s := recordingStopped(a.recFile, full); !whole(s) || !strings.Contains(s, "nothing was recorded") {
 		t.Errorf("with no file: %q", s)
 	}
 	if err := os.WriteFile(a.recFile, []byte("RIFF"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if s := a.recordingStopped(full); !whole(s) || !strings.Contains(s, filepath.Base(a.recFile)) {
+	if s := recordingStopped(a.recFile, full); !whole(s) || !strings.Contains(s, filepath.Base(a.recFile)) {
 		t.Errorf("with a file: %q", s)
 	}
 }

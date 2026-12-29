@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/CurtisD4q/susynth/internal/synth"
 )
@@ -97,8 +98,13 @@ func TestARecordingCutOffSaysWhatItHolds(t *testing.T) {
 	for range 200 {
 		e.Render(480)
 	}
-	if e.RecordingFailed() == nil {
-		t.Fatal("the disk filled and nothing said so")
+	for end := time.Now().Add(10 * time.Second); e.RecordingFailed() == nil; time.Sleep(time.Millisecond) { // it is written beside the sound
+		if time.Now().After(end) {
+			t.Fatal("the disk filled and nothing said so")
+		}
+	}
+	if e.Snapshot().Recording {
+		t.Error("the engine thinks it is recording")
 	}
 	if got, want := heldFrames(t, path), (room-wavHeader)/wavBytesPerFrame; got != want {
 		t.Errorf("%d frames kept of the %d that fitted", got, want)
