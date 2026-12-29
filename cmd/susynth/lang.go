@@ -33,15 +33,25 @@ var language lang.Reader = chosen.Reader()
 // and not played.
 var playing runner.Runner = chosen.Runner()
 
+// saidAs are the files that were said to be read as another language's.
+var saidAs = map[string]bool{}
+
 // speak makes the language of the set in file, by the file's ending, the one
 // in hand: the main one where no language says the ending is its own, as in
 // the editor.
 func speak(file string) error {
 	l := chosen.For(file)
+	if err := chosen.NotHere(file); err != nil {
+		return err
+	}
 	if l == nil || l.Main {
 		language, playing = chosen.Reader(), chosen.Runner()
 		if why := chosen.Why(); why != nil {
 			return fmt.Errorf("no language that has been added plays %s: %w", filepath.Base(file), why)
+		}
+		if as := chosen.ReadAs(file); as != "" && !saidAs[file] {
+			saidAs[file] = true
+			fmt.Fprintf(stderr, "%s: note: %s\n", file, as)
 		}
 		return nil
 	}

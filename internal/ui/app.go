@@ -387,6 +387,7 @@ func (a *App) loadInitial(o Options, first bool) {
 		} else {
 			a.setName, a.toMake = chosen.SetName(o.File), absOf(paths.Expand(o.File))
 			if err := a.speak(o.File); err != nil {
+				a.setName, a.toMake = "", ""
 				a.say(clean.Line(err.Error()), true)
 			}
 			text = a.firstSet()
@@ -1629,6 +1630,9 @@ func (a *App) loadSetAs(name string, how opening) {
 	from := ""
 	if !inSetsFolder(p) {
 		from = " from " + shortPath(filepath.Dir(p))
+	}
+	if as := chosen.ReadAs(p); as != "" {
+		from += " (" + as + ")"
 	}
 	a.openState(p, "loaded "+a.setName+from, how)
 	a.loadSound(false)

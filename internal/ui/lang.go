@@ -50,6 +50,9 @@ func (a *App) tongue() tongue {
 // from then on.
 func (a *App) speak(file string) error {
 	l := chosen.For(file)
+	if err := chosen.NotHere(file); err != nil {
+		return err
+	}
 	if err := a.speakIn(l); err != nil {
 		return err
 	}
