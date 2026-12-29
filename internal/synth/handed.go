@@ -31,7 +31,7 @@ func SampleStamp(name string) (stamp string, ok bool) {
 // read, and with two sides, which a file's header says and is not kept.
 func SampleBytes(name string) int64 {
 	if in, ok := builtinInfo()[name]; ok {
-		return int64(in.Frames) * 8
+		return in.Frames * 8
 	}
 	if s := findSample(name, 0); s != nil {
 		return s.frames * 8
