@@ -141,10 +141,6 @@ func systems(m modules.Manifest) string {
 	return strings.Join(systems, " ")
 }
 
-// notRunYet says where the program is: modules are kept, and none is
-// played with until the program can run one.
-const notRunYet = "a language module's reader reads a set when asked (modules check NAME SET); this susynth does not play a set in a module's language yet"
-
 // doesNow says what the program does with a module from now on: what a
 // person has, having added it.
 func doesNow(m modules.Manifest) string {
@@ -159,7 +155,7 @@ func doesNow(m modules.Manifest) string {
 	case m.Kind == modules.KindLanguage && m.Name == chosen.Name && chosen.Asked():
 		has = append(has, "susynth reads and plays "+strings.Join(m.Extensions, " ")+" sets with it from now on")
 	case m.Kind == modules.KindLanguage:
-		has = append(has, notRunYet)
+		has = append(has, "susynth reads "+strings.Join(m.Extensions, " ")+" sets from now on, and plays them if the language gives their notes")
 	case m.Kind == modules.KindBoth:
 		whose := "with its own voices"
 		if m.Voices {

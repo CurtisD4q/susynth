@@ -14,10 +14,9 @@ git clone https://github.com/CurtisD4q/susynth-glicol-module
 susynth modules add susynth-glicol-module
 ```
 
-If you came to make one, know before you start that Glicol is the one language susynth plays
-today: a module for another can be added, and its reader run with `susynth modules check`, but
-its sets are not played yet ([What is not built yet](#what-is-not-built-yet)), unless it runs in a
-helper program of the module's ([A language in a helper](#a-language-in-a-helper)).
+If you came to make one: a language that gives notes is played, whether its `reader` runs in susynth's sandbox or it runs in a
+helper program of the module's ([A language in a helper](#a-language-in-a-helper)). One whose reader gives none can be added, and
+its sets read, and not played ([What is not built yet](#what-is-not-built-yet)).
 
 This guide was written from the code at commit `8286a06` and brought up to `1ffca1b`
 (24 December 2026), when a language module was built from this guide alone, by someone who
@@ -227,8 +226,8 @@ where it can only be read, they say so. `susynth guide`, `chords` and `compose`,
 has no language yet. That is the program as it stands, not a fault in your module.
 
 The editor lists, opens, saves and packs sets by the endings of the languages that are added, and
-reads each with its own reader. One that has an engine is played: running its set stops a set in
-another language, once the new one is accepted. One that has none is read, and at Alt+Enter it says
+reads each with its own reader. One that has an engine, or gives notes, is played: running its set stops a set in
+another language, once the new one is accepted. One that has neither is read, and at Alt+Enter it says
 that it is not played. A Glicol set is
 called by its file's name without the ending, `night`; a set in another language by the whole
 name, `door.knock`. So `door.glicol` and `door.knock` are two sets, and what is kept beside them is
@@ -259,7 +258,7 @@ is used by the susynth that is open until it is closed.
    `susynth modules check NAME SET`.
 
 `kit/example/knock` is a whole language in one file, `kit/example/rounds` is one that also gives
-the notes of its sets, which susynth does not play yet, and `kit/README.md` lists the kit's
+the notes of its sets (`kit/lang/ahead.go`), so susynth plays them, and `kit/README.md` lists the kit's
 packages and the abilities a reader may answer beyond reading. `kit/lang/lang.go` says what
 each field of a `Description` and a `Reading` is.
 
@@ -299,7 +298,7 @@ susynth modules check knock two.knock
 
 ```
 added knock 0.1.0 (.knock) to /home/you/.local/share/susynth/modules/knock
-a language module's reader reads a set when asked (modules check NAME SET); this susynth does not play a set in a module's language yet
+susynth reads .taps sets from now on, and plays them if the language gives their notes
 
 knock 1: a language of notes, files .knock, comments #, a part is a door
 its reader reads a set; it knows 2 words
@@ -389,6 +388,8 @@ which answers susynth until its input ends. Build one program for each kind of c
 module is to run on, and list each in `module.json` as `helper-GOOS-GOARCH` (for example
 `helper-linux-amd64`), each with its `sha256`, in a module of `"kind": "effects"`.
 
+**A module that is `both` may have no effects:** its helper then answers `names` with an empty list (in Go: `fxhelp.Serve(fx.None{}, os.Stdin, os.Stdout)`).
+
 The Sonic Pi module is the one effects module there is; its `build.sh` builds the helper for
 `linux/amd64` and `linux/arm64` with `CGO_ENABLED=0 go build -trimpath` and writes the
 `module.json` with each file's SHA-256
@@ -424,6 +425,13 @@ a helper on anything but Linux.
 **A set that needs an effect that is not here is not played.** susynth says which effect was
 not found, on its line, and which module to add, for the modules it knows of (`glicol` and
 `sonicpi`).
+
+## A language that gives notes
+
+A `reader` that is a `lang.NotePlayer` too (`kit/lang/ahead.go`) is played as well as read. One copy of it, in the sandbox, reads for the editor, and one more is
+opened for each set that plays. susynth's own voices play the notes: a tone for each part, the person's samples, or the instrument a comment gives the
+part. It has two seconds to answer a question as a set plays. One that takes longer or stops is started again from the
+moment that has come, and left stopped after three times in a row. Voices of the module's own need a helper.
 
 ## A language in a helper
 
@@ -523,9 +531,8 @@ Three things follow for whoever adds a module:
 
 With Glicol taken out of the program:
 
-- **A set in another language than Glicol is played** where the module has an engine that answers
-  what Glicol's does, or is a language in a helper that gives notes. One whose module has a reader
-  alone is read (`susynth check SET`, `modules check NAME SET`) and not played. The editor does not
+- **A set in another language than Glicol is played** where the language gives notes, in the sandbox or in a helper. One that gives none
+  is read (`susynth check SET`, `modules check NAME SET`) and not played. The editor does not
   start without the Glicol module; the commands that play or check a set do.
 - **The engine of a new language.** There is none: a module of another name than `glicol` that lists an `engine` is refused. What an
   engine is asked is Glicol's own, and no part of [the interface](#the-interface-and-its-number).

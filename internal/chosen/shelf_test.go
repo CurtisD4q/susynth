@@ -71,7 +71,7 @@ func TestTheShelf(t *testing.T) {
 	if again, _ := For("other.knock").Reader(); again != r {
 		t.Error("it is loaded twice")
 	}
-	if _, err := k.Runner(); err == nil || err.Error() != "the knock module has no engine: its sets can be read, and not played" {
+	if _, err := k.Runner(); err == nil || err.Error() != "the knock module's language gives no notes: its sets can be read, and not played" {
 		t.Errorf("to play it: %v", err)
 	}
 	if _, err := For("b.zz").Reader(); err == nil || !strings.HasPrefix(err.Error(), "the zz module cannot be used: ") {
@@ -79,14 +79,19 @@ func TestTheShelf(t *testing.T) {
 	}
 }
 
-// A language that its module runs in a helper is on the shelf as another is,
-// and is played: its notes come from a copy of it in the helper.
-func TestALanguageInAHelperIsOnTheShelf(t *testing.T) {
+// A language that its module runs in a helper is on the shelf as another is, and is played: its
+// notes come from a copy of it in the helper. One that gives notes in the sandbox is played as well.
+func TestALanguageOfNotesIsOnTheShelf(t *testing.T) {
+	t.Run("in a helper", func(t *testing.T) { onTheShelf(t, knocktest.Both(t)) })
+	t.Run("in the sandbox", func(t *testing.T) { onTheShelf(t, knocktest.Rounds(t)) })
+}
+
+func onTheShelf(t *testing.T, folder string) {
 	data := t.TempDir()
 	t.Setenv(Env, "")
 	t.Setenv("SUSYNTH_DATA", data)
 	t.Setenv("SUSYNTH_CACHE", filepath.Join(data, "cache"))
-	m, err := modules.Add(modules.Dir(), knocktest.Both(t), false)
+	m, err := modules.Add(modules.Dir(), folder, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +106,9 @@ func TestALanguageInAHelperIsOnTheShelf(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(l.host.Close)
+	if l.host != nil {
+		t.Cleanup(l.host.Close)
+	}
 	const set = "tempo 120\nlead:\n play 60 for 0.1\n rest 0.5"
 	if got := r.Read(set); len(got.Parts) != 1 || got.Parts[0].Name != "lead" || len(got.Mistakes) != 0 {
 		t.Errorf("read: %+v", got)
