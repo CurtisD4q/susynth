@@ -388,6 +388,7 @@ func (a *App) loadInitial(o Options, first bool) {
 		} else {
 			a.setName, a.toMake = chosen.SetName(o.File), absOf(paths.Expand(o.File))
 			if err := a.speak(o.File); err != nil {
+				a.setName, a.toMake = "", ""
 				a.say(clean.Line(err.Error()), true)
 			}
 			text = a.firstSet()
@@ -449,6 +450,13 @@ func (a *App) loadInitial(o Options, first bool) {
 		a.loadSetAs(later, begun)
 	case fresh:
 		a.newSet()
+	case a.lang == nil && chosen.Else() != nil:
+		// the set asked for was not opened, and there is no main language: what
+		// is typed is in the one there is. What was said stays to be read
+		l := a.lastLanguage()
+		if !a.whenLoaded(l, func(bool) { _ = a.speakIn(l) }) {
+			_ = a.speakIn(l)
+		}
 	}
 }
 
@@ -1630,6 +1638,9 @@ func (a *App) loadSetAs(name string, how opening) {
 	from := ""
 	if !inSetsFolder(p) {
 		from = " from " + shortPath(filepath.Dir(p))
+	}
+	if as := chosen.ReadAs(p); as != "" {
+		from += " (" + as + ")"
 	}
 	a.openState(p, "loaded "+a.setName+from, how)
 	a.loadSound(false)
