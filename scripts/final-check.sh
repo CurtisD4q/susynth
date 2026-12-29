@@ -455,7 +455,7 @@ updates_susynth() {
 	person "$b" "$exe" modules >"$work/tmp/said" 2>&1
 	cat "$work/tmp/said"
 	grep -q "^glicol  *$was_glicol " "$work/tmp/said" || no "the Glicol module that was there is not"
-	renders "$b" "$exe" "$theirs/sets/own" "$work/tmp/between"
+	(SETS=; renders "$b" "$exe" "$theirs/sets/own" "$work/tmp/between") # the four, whichever are chosen
 	for f in effect plain mixed; do sound "$work/tmp/between/$f.glicol.wav"; done
 }
 the_same() {
