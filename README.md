@@ -285,8 +285,8 @@ tar xzf sonicpi-*.tar.gz
 susynth modules add sonicpi
 ```
 
-Or build it, with Go 1.26 or newer and the internet (the build fetches susynth's public
-packages):
+Or build it, with Go 1.26 or newer, Node.js 22 and the internet (the build fetches susynth's
+public packages, Ruby and the samples):
 
 ```
 git clone https://github.com/CurtisD4q/susynth-sonicpi-module
