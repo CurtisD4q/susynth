@@ -294,7 +294,7 @@ func TestASetIsToldHowLongTheirSamplesAre(t *testing.T) {
 	})
 	for _, want := range []float64{2, 3} {
 		long = want
-		if err := p.Update("a set"); err != nil {
+		if err := p.Update(fmt.Sprint("a set of ", want)); err != nil {
 			t.Fatal(err)
 		}
 		if got := l.last.Lengths["mine"]; got != want || !strings.Contains(fmt.Sprint(l.last.Samples), "mine") {
