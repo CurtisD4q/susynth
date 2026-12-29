@@ -3022,7 +3022,8 @@ sudo setcap cap_sys_nice+ep "$(command -v susynth)"
 
 or put your user in a group allowed it (many audio setups use `audio`, with
 `@audio - rtprio 95` in `/etc/security/limits.d/audio.conf`). Without it susynth plays
-at ordinary priority. `susynth soak set.glicol` plays a set as the editor does and
+at ordinary priority. On a computer with a single processor it is
+not asked for, as the rest of susynth needs that one too. `susynth soak set.glicol` plays a set as the editor does and
 reports how safely: render time against the time it had, and dropouts with their causes.
 
 **How a set is read.** The module's reader reads the text, and what every language's sets have
@@ -3056,8 +3057,6 @@ run with the ordinary tests: `go test ./kit/music -fuzz FuzzWhatIsTyped`, `./int
 `./kit/plan -fuzz FuzzRead`. Every kind of line a
 set can have says where in the editor it is changed without typing it, or why it is typed
 (`internal/ui/controls.go`), and a test fails for one that does not.
-
-On a computer with a single processor it is not asked for: the rest of susynth needs that one too.
 
 ### Verification status
 
