@@ -499,7 +499,7 @@ func check(args []string) int {
 			in, not := chosen.ToCheck(a)
 			sets = append(sets, in...)
 			for _, file := range not {
-				fmt.Fprintf(stderr, "%s: note: not checked: %v\n", file, chosen.NotHere(file))
+				fmt.Fprintf(stderr, "%s: note: not checked: %s\n", file, notNamed(file, chosen.NotHere(file)))
 			}
 			continue
 		}
