@@ -49,6 +49,9 @@ type Releaser interface {
 	Release()
 }
 
+// An Effect can have a method Skip(frames int) too, as a Skipper has: options that slide, and what
+// moves by itself, are then in time after a while that was not made.
+
 // Effect is an effect as it runs, for one part. It is asked on the thread that
 // makes the sound, for no more than Block frames at once.
 type Effect interface {
@@ -174,9 +177,9 @@ func (g *graph) fits(u *unit) bool {
 	return u.room.bytes <= g.most+g.most/ahead-g.held-g.early
 }
 
-// holds is how many bytes a unit's effect holds with its options as they are now, and those given
+// bytes is how many bytes a unit's effect holds with its options as they are now, and those given
 // too. It is never said to hold less than it did.
-func (g *graph) holds(u *unit, more ...lang.Option) int64 {
+func (g *graph) bytes(u *unit, more ...lang.Option) int64 {
 	ev := u.of.ev
 	ev.Options = slices.Clone(ev.Options)
 	for _, name := range sorted(u.of.now) {
@@ -184,6 +187,18 @@ func (g *graph) holds(u *unit, more ...lang.Option) int64 {
 	}
 	ev.Options = append(ev.Options, more...)
 	return max(u.room.bytes, g.sized.Holds(ev))
+}
+
+// skip has the effects that run be where they are so many frames on, where they can.
+func (g *graph) skip(frames int, wrong func(int, string)) {
+	for _, u := range g.units {
+		if s, ok := u.fx.(interface{ Skip(frames int) }); ok && u.begun {
+			func() {
+				defer u.failed("taken on", wrong)
+				s.Skip(frames)
+			}()
+		}
+	}
 }
 
 // letGo is for a unit that is done with.
@@ -300,7 +315,7 @@ func (g *graph) place(u *unit) bool {
 	if u.of.changes > 0 {
 		was := u.room.of
 		u.room.move(nil)
-		u.room.bytes = g.holds(u)
+		u.room.bytes = g.bytes(u)
 		u.room.move(was)
 	}
 	if u.room.bytes > g.most-g.held {
@@ -328,7 +343,7 @@ func (g *graph) change(id, at int64, options []lang.Option) bool {
 			if !u.begun || u.room.of == nil {
 				continue
 			}
-			to := g.holds(u, options...)
+			to := g.bytes(u, options...)
 			if to-u.room.bytes > g.most-g.held {
 				full = append(full, u)
 				g.wrong(e.ev.Line, fmt.Sprintf("there is no room for what the effect :%s is changed to: a set's effects may hold %d MB, and it stays as it was. %s", e.ev.Voice, g.most>>20, g.advice))

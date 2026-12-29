@@ -44,6 +44,14 @@ type Voice interface {
 	Make(out []float32) (more bool)
 }
 
+// Skipper is a Voice that can go on some frames without making them: what sounds when the helper
+// was held up is then where it would be, and ends when it would. more is as Make's. One that cannot
+// goes on from where it was, and ends as much later as was not made.
+type Skipper interface {
+	Voice
+	Skip(frames int) (more bool)
+}
+
 // Preparer is Voices that are told of each note as it comes, about a tenth of a
 // second or more before it starts, on a thread of its own: to read a sample's
 // file, say, that Start is to find in memory.
@@ -290,7 +298,7 @@ func (p *served) run(src Source) {
 // not made, as nobody hears it, and to make it first would keep all that comes late for as
 // long as that takes. It goes on as far ahead of susynth as it is to be: nearer, a busy
 // computer has it late again and again. The
-// notes whose moment is past are left out, and that is said; what sounds goes on; and what changes or
+// notes whose moment is past are left out, and that is said; what sounds is taken on (Skipper); and what changes or
 // ends an effect is done.
 func (p *served) skip(read int64) {
 	to := min(read+AheadOf(p.rate), p.upTo) // notes that are not given yet are still to come
@@ -317,8 +325,26 @@ func (p *served) skip(read int64) {
 	if left > 0 {
 		p.say("late", p.id, strconv.Itoa(left))
 	}
+	gap := int(min(to-p.made, math.MaxInt32))
+	p.sounding = slices.DeleteFunc(p.sounding, func(s *sounding) bool { return !p.skipped(s, gap) })
+	p.graph.skip(gap, p.wrong)
 	p.made = to
 	p.mem.setMade(MarkOf(p.era, to))
+}
+
+// skipped takes a voice on, where it can be, and reports whether it sounds yet.
+func (p *served) skipped(s *sounding, frames int) (more bool) {
+	v, ok := s.v.(Skipper)
+	if !ok {
+		return true
+	}
+	defer func() {
+		if why := recover(); why != nil {
+			p.wrong(s.line, fmt.Sprintf("%s failed: %v", s.name, why))
+			more = false
+		}
+	}()
+	return v.Skip(frames)
 }
 
 // wait sleeps until susynth has read on, or a line may have come.

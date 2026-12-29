@@ -574,3 +574,40 @@ func TestALateHelperDoesNotWorkThroughThePast(t *testing.T) {
 		t.Errorf("%d are said to be late", late)
 	}
 }
+
+// skips is steps whose voices can be taken on.
+type skips struct{ steps }
+
+func (s *skips) Open(int) Voices { return s }
+
+func (s *skips) Start(ev lang.Event) (Voice, error) {
+	v, err := s.steps.Start(ev)
+	return skipping{v.(*step)}, err
+}
+
+type skipping struct{ *step }
+
+func (s skipping) Skip(frames int) bool {
+	s.left -= frames
+	return s.left > 0
+}
+
+// A note that sounds as the helper is held up ends when it would have, and not later by as long as that was.
+func TestWhatSoundsEndsInTimeAfterAPause(t *testing.T) {
+	l, _ := talk(t, &skips{})
+	p := open(t, l)
+	p.Give([]Note{note(0, 0, 3, 0.25, "step"), note(1, 0, 1, 0.5, "step")}, 10)
+	heard(t, p, 0, 4800, 480, 0)
+	into := [][]float32{make([]float32, 960)}
+	if !p.Render(2*rate, 480, []int{0}, into, 5*time.Second) {
+		t.Fatal("it does not go on")
+	}
+	got := heard(t, p, 2*rate+480, 2*rate-480, 480, 0, 1)
+	at, to := edges(got[0])
+	if len(at) != 2 || to[0] != 0.25 || to[1] != 0 || at[1] != rate-480 {
+		t.Errorf("the long note is at %v from %v", to, at)
+	}
+	if _, to := edges(got[1]); len(to) != 0 {
+		t.Errorf("the one that was over sounds: %v", to)
+	}
+}
