@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 
@@ -10,6 +9,7 @@ import (
 
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // Details.
@@ -34,7 +34,7 @@ func (a *App) previewSet(s setInfo) setPreview {
 	}
 	p := setPreview{key: key}
 	if path, err := setPath(s.name, chosen.Ending); err == nil {
-		if b, err := os.ReadFile(path); err == nil {
+		if b, err := paths.ReadSet(path); err == nil {
 			text := string(b)
 			p.lines = strings.Split(strings.TrimRight(text, "\n"), "\n")
 			parts, _ := a.partsIn(path, text)

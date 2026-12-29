@@ -3,6 +3,8 @@ package ui
 import (
 	"strings"
 	"time"
+
+	"github.com/CurtisD4q/susynth/internal/paths"
 )
 
 // A set changed on disk while it is open (a script rewrote it, or another
@@ -94,13 +96,13 @@ func sameSet(a, b string) bool {
 
 // setText is a set's text as the editor keeps it.
 func setText(s string) string {
-	return strings.TrimRight(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	return strings.TrimRight(paths.SetText(s), "\n")
 }
 
 // takeSetFromDisk puts the file's text in the editor, as one edit.
 func (a *App) takeSetFromDisk(text string) {
 	ed := a.ed
-	text = strings.TrimRight(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	text = setText(text)
 	row := min(ed.row, strings.Count(text, "\n"))
 	ed.Checkpoint("")
 	ed.Replace(text, row, 0)
