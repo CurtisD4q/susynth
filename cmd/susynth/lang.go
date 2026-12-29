@@ -219,15 +219,31 @@ func mistakesOf(code string) []lang.Mistake {
 	return append(language.Read(code).Mistakes, lacks...)
 }
 
-// lacksOf is why a set made from a plan cannot be played here though
-// nothing in the plan is wrong: its sounds are made with an effect of a
-// module that is not added, or parts, those made from the plan, play a
-// sample there is none of. nil: it lacks nothing.
-func lacksOf(code string, parts map[string]*plan.Part) error {
-	const not = "nothing is written, as what the plan asks for is not all here: "
-	if lacks := live.Missing(language, code); len(lacks) > 0 {
-		return errors.New(not + lacks[0].Text)
+// toldWithout is what a command has said of the effects its set is played
+// without, for sayNotes not to say it again of each time it listens to it.
+var toldWithout string
+
+// withoutEffects is a set made from a plan, to be played without the effects it
+// asks for that no added module brings: it says so in a line of its own, and with
+// the module added the same set has them. said is which they are, "" for none.
+func withoutEffects(code string) (set, said string) {
+	said = live.WouldLack(language, code)
+	toldWithout = said
+	if said == "" || len(live.Missing(language, code)) == 0 {
+		return code, said
 	}
+	line := mark() + " " + live.OptionalEffects + "\n"
+	if i := strings.Index(code, "\n\n"); i >= 0 { // under what the set says of itself
+		return code[:i+1] + line + code[i+1:], said
+	}
+	return line + code, said
+}
+
+// lacksOf is why a set made from a plan cannot be played here though
+// nothing in the plan is wrong: parts, those made from the plan, play a
+// sample there is none of. nil: it lacks nothing.
+func lacksOf(parts map[string]*plan.Part) error {
+	const not = "nothing is written, as what the plan asks for is not all here: "
 	loadSamples()
 	for _, chain := range slices.Sorted(maps.Keys(parts)) {
 		if s := parts[chain].Sound; s.Source == "sample" {
@@ -325,14 +341,15 @@ func apart(s *songmodel.Set) bool {
 // parts in mine. They are asked only of a set that is apart.
 func only(s *songmodel.Set, i int) string {
 	if solo, ok := lang.As[songmodel.Soloist](language); ok {
-		return solo.Only(s.Text(), i)
+		return live.AsOptional(language, s.Text(), solo.Only(s.Text(), i))
 	}
 	return strings.Join(s.Lines, "\n")
 }
 
 func onlyOf(s *songmodel.Set, i int, mine map[string]bool) (string, bool) {
 	if solo, ok := lang.As[songmodel.Soloist](language); ok {
-		return solo.OnlyOf(s.Text(), i, slices.Sorted(maps.Keys(mine)))
+		code, ok := solo.OnlyOf(s.Text(), i, slices.Sorted(maps.Keys(mine)))
+		return live.AsOptional(language, s.Text(), code), ok
 	}
 	return "", false
 }

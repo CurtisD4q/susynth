@@ -155,7 +155,7 @@ func TestASetWithoutASampleIsExported(t *testing.T) {
 		export()
 		select {
 		case m := <-a.laterMsgs:
-			if !strings.Contains(m.text, what) || !strings.HasSuffix(m.text, ` · without \no_such_thing: there is no sample of that name here`) {
+			if !strings.Contains(m.text, what) || !strings.HasPrefix(m.text, `without \no_such_thing (there is no such sample here) · `) {
 				t.Errorf("%s: %q", what, m.text)
 			}
 		case <-time.After(60 * time.Second):

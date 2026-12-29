@@ -51,6 +51,23 @@ type Preparer interface {
 	Prepare(ev lang.Event)
 }
 
+// Parts is Voices that do something to the whole sound of a part, last of all: a
+// mixer's level, say, or its filters, which come after the effects.
+type Parts interface {
+	// Part gives what does it, for one part, as the part first sounds.
+	Part() Part
+}
+
+// Part is the last stage of a part's sound.
+type Part interface {
+	// Process turns the part's sound, its notes and what comes out of its effects
+	// added together, into what is heard. Stereo, one sample of each side in turn. It
+	// is given all of it, silence too, in order, and what comes out is not to
+	// depend on how many frames it is given at once. A part goes on for as long as
+	// what comes out is not 0.
+	Process(x []float32)
+}
+
 // Teller is a Source that has something to say to the person, now and then. It
 // is given what says it before anything else is asked of it.
 type Teller interface {
@@ -166,6 +183,7 @@ type served struct {
 	steps    bool   // it has one, and so makes its sound in whole blocks (Block)
 	used     []int  // the slots that have been written since they were last known to be silent
 	bufs     [Slots][]float32
+	stages   [Slots]Part     // the last of each part's sound; nil: none yet, or none at all
 	wrongs   map[string]bool // what has been said of its notes
 }
 
@@ -280,7 +298,7 @@ func (p *served) restart(t told) {
 	for _, slot := range p.used {
 		clear(p.mem.ring(slot))
 	}
-	p.used = nil
+	p.used, p.stages = nil, [Slots]Part{}
 	for i := range p.mem.until {
 		p.mem.setUntil(i, 0)
 	}
@@ -346,6 +364,7 @@ func (p *served) make(voices Voices, frames int) {
 	to := p.made + int64(frames)
 	for _, slot := range p.used {
 		x := p.bufs[slot][:2*frames]
+		p.last(voices, slot, x)
 		p.mem.write(slot, p.made, x)
 		if slices.ContainsFunc(p.sounding, func(s *sounding) bool { return s.slot == slot }) || p.graph.sounds(slot) || slices.ContainsFunc(x, func(v float32) bool { return v != 0 }) {
 			p.mem.setUntil(slot, to)
@@ -353,6 +372,31 @@ func (p *served) make(voices Voices, frames int) {
 	}
 	p.made = to
 	p.mem.setMade(MarkOf(p.era, to))
+}
+
+// last puts a part's sound through its last stage. One that fails is made anew for
+// what comes next, and the part is silent meanwhile: its level may be the stage's to set.
+func (p *served) last(voices Voices, slot int, x []float32) {
+	parts, ok := voices.(Parts)
+	if !ok {
+		return
+	}
+	defer func() {
+		if why := recover(); why != nil {
+			clear(x)
+			p.stages[slot] = nil
+			p.wrong(0, fmt.Sprintf("the last stage of a part failed: %v", why))
+		}
+	}()
+	if p.stages[slot] == nil {
+		p.stages[slot] = parts.Part()
+	}
+	p.stages[slot].Process(x)
+	for _, v := range x {
+		if v != v || math.IsInf(float64(v), 0) {
+			panic("it gave what is not sound")
+		}
+	}
 }
 
 // block makes some of the frames that make is at: what is due in them happens, on

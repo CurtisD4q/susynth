@@ -49,6 +49,32 @@ func TestRecordATake(t *testing.T) {
 	if l := levels(s)["play"]; l < 0.01 {
 		t.Errorf("the take plays at %v", l)
 	}
+	showsItsName(t, s, "take")
+}
+
+// showsItsName checks that each track is said to play what the set calls name.
+func showsItsName(t *testing.T, s *Seq, name string) {
+	t.Helper()
+	tracks := s.Eng.Snapshot().Tracks
+	if len(tracks) == 0 {
+		t.Error("no tracks")
+	}
+	for _, tr := range tracks {
+		if strings.TrimPrefix(tr.Src, "@sp.") != name {
+			t.Errorf("track %s says it plays %q, want %s", tr.Name, tr.Src, name)
+		}
+	}
+}
+
+func TestTheSetsNameOfASample(t *testing.T) {
+	for name, want := range map[string]string{
+		"take__r0": "take", "loop__f12": "loop", "take__r2__f1": "take__r2", "guitar__here": "guitar", "@sp.take__r1": "@sp.take",
+		"bd": "bd", "my__snare": "my__snare", "a__r": "a__r", "__r1": "__r1", "": "",
+	} {
+		if got := setsName(name); got != want {
+			t.Errorf("%q is shown as %q, want %q", name, got, want)
+		}
+	}
 }
 
 // A fitted sample is the sample made as long as the beats it is fitted to,
@@ -77,6 +103,9 @@ func TestFitASample(t *testing.T) {
 	if n := s.Check(code); len(n) > 0 {
 		t.Errorf("check: %+v", n)
 	}
+	s.Run(code, 1)
+	play(s, 1)
+	showsItsName(t, s, "test_string")
 	if n := s.Check("// fit \\nosuch 2 beats\nb: seq 60 >> sp \\nosuch"); len(n) == 0 || !strings.Contains(n[0].Text, "no sample") {
 		t.Errorf("check of a sample not there: %+v", n)
 	}

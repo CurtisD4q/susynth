@@ -95,8 +95,8 @@ func find(kind, name string) (Word, bool) {
 // Sound is what plays a part: where its notes come from, and the settings
 // said for it, by the words it was described with or by number.
 type Sound struct {
-	Source string             `json:"source"`           // synth, sample, voice, plugin or instrument
-	Name   string             `json:"name"`             // which one
+	Source string             `json:"source"`           // synth, sample, drum, voice, plugin or instrument
+	Name   string             `json:"name"`             // which one; a drum's is the word the plan has for it (808 kick)
 	Preset string             `json:"preset,omitempty"` // a plug-in's
 	Set    map[string]float64 `json:"set,omitempty"`    // ms, Hz, %, cents and beats, by setting
 	Words  []string           `json:"words,omitempty"`

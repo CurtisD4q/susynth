@@ -6,6 +6,7 @@
 package audio
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
@@ -49,6 +50,20 @@ func Available() []string {
 		out = append(out, lowLatencyName)
 	}
 	return out
+}
+
+// ErrServerGone is why an output's Write fails when the sound server it plays
+// through has stopped, or been started again: Rejoin has it play once more.
+var ErrServerGone = errors.New("the sound server has stopped")
+
+// Rejoin opens the output called name (a Sink's Name) again after
+// ErrServerGone. It fails while the server is not there, and opens no other
+// output in its place.
+func Rejoin(name string) (Sink, error) {
+	if name == lowLatencyName {
+		return openLowLatency()
+	}
+	return openPulseOut()
 }
 
 // Open starts a sink. name is "auto" (first available), a backend name, or

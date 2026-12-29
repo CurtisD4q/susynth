@@ -284,3 +284,48 @@ func TestEffectsThatGoWrong(t *testing.T) {
 		t.Errorf("it says %q", text)
 	}
 }
+
+// staged is fxSteps with a last stage for each part: half the level, and what came before, once more.
+type staged struct{ fxSteps }
+
+func (s *staged) Open(int) Voices { return s }
+func (s *staged) Part() Part      { return &half{} }
+
+type half struct{ was [2]float32 }
+
+func (h *half) Process(x []float32) {
+	for i, v := range x {
+		if v > 90 {
+			panic("too loud")
+		}
+		x[i], h.was[i%2] = (v+h.was[i%2])/2, v
+	}
+}
+
+// The last stage of a part comes after its effects, is the part's own, and is asked
+// until nothing comes out. One that fails is made anew.
+func TestAPartHasALastStage(t *testing.T) {
+	l, _ := talk(t, &staged{})
+	p := open(t, l)
+	inside := note(0, 0.01, 0.01, 0.5, "step")
+	inside.Into = 5
+	p.Give([]Note{
+		{Slot: -1, Event: lang.Event{Kind: lang.EventEffect, ID: 5, Voice: "times", Options: []lang.Option{{Name: "by", Value: 4}}}},
+		inside, note(0, 0.01, 0.01, 1, "step"), note(1, 0.01, 0.01, 1, "step"),
+		note(2, 0.01, 0.01, 99, "step"), note(2, 0.1, 0.01, 1, "step"),
+	}, 1)
+	x := heard(t, p, 0, 6000, 200, 0, 1, 2)
+	for slot, high := range []float32{3, 1} { // half of 0.5 four times and 1, twice
+		for i, want := range map[int]float32{479: 0, 480: high / 2, 481: high, 959: high, 960: high / 2, 961: 0} {
+			if x[slot][i] != want {
+				t.Errorf("slot %d is at %v on frame %d, want %v", slot, x[slot][i], i, want)
+			}
+		}
+	}
+	if x[2][700] != 0 || x[2][4900] != 1 {
+		t.Errorf("a stage that failed: %v, and then %v", x[2][700], x[2][4900])
+	}
+	if wrong, _ := p.Said(); !slices.ContainsFunc(wrong, func(w Wrong) bool { return strings.Contains(w.Text, "too loud") }) {
+		t.Errorf("said: %+v", wrong)
+	}
+}
