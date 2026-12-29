@@ -131,6 +131,9 @@ func (t *tremble) Rings() float64 { return 0 }
 
 func (t *tremble) Change(options []lang.Option) {
 	for _, o := range options {
+		if _, ok := o.Number(); !ok {
+			continue // a text, or a kind that is not known here
+		}
 		switch o.Name {
 		case "depth":
 			t.depth = max(0, min(1, o.Value))
@@ -197,6 +200,9 @@ type tone struct {
 func (t *tone) Change(options []lang.Option) {
 	to, slide := t.level, 0.0
 	for _, o := range options {
+		if _, ok := o.Number(); !ok {
+			continue // a text, or a kind that is not known here
+		}
 		switch o.Name {
 		case "level":
 			to = max(0, min(1, o.Value))
