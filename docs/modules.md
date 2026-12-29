@@ -113,7 +113,8 @@ does not look inside the reader, so a disagreement shows only at `modules check 
 All that a module and susynth agree on is one interface with one number, now **1**: `module.json`, the questions
 of `kit/modwire`, and the lines and the memory of a helper. The number goes up when something in it is taken away or comes
 to mean something else, and never for what is added. How something is added, and what each side does with what it does not know, is in
-[the interface's page](design/module-interface-1.md). What it was as it was given out is written down in `kit/testdata/interface-1`.
+[the interface's page](design/module-interface-1.md). What it was as it was given out is written down in `kit/testdata/interface-1`. Two small modules
+built to it are kept as files in `internal/frozen`, with a set and what it gave: every susynth has to get the same from them.
 
 - **susynth says its number**: `"interface": 1` in the `describe` question, and the environment variable `SUSYNTH_INTERFACE=1` to a helper.
 - **A language says its own** in its answer to `describe`, as `"interface": 1`. In Go, `kit/modwire` does it, and a reader that wants to know
