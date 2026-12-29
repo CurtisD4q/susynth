@@ -288,6 +288,9 @@ func (a *App) settingValue(i int) string {
 	return ""
 }
 
+// changesItself says when a change is heard of a language that has that itself.
+const changesItself = "when a change is heard is {Lang}'s own to say: for its sets this makes no difference"
+
 // changeOn is when changes are heard: bar (the default, Glicol's way) or
 // now.
 func (a *App) changeOn() string {
@@ -566,6 +569,9 @@ func (a *App) oscInOff() (short, why string) {
 // settingHint is the line below the settings, about the row i.
 func (a *App) settingHint(i int) string {
 	hint := a.w(settingRows[i].hint)
+	if i == setChangeOn && a.changesItself() {
+		return a.w(changesItself)
+	}
 	if i == setOSCIn && !a.cfg.OSCIn {
 		if _, why := a.oscInOff(); why != "" {
 			return why + " · " + hint

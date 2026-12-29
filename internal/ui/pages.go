@@ -599,6 +599,10 @@ type helpLine struct {
 	// plain is the text for a language that has no word for where a
 	// part's notes are written ("": text serves every language).
 	plain string
+	// own is the text for a language that has itself when a change is heard, and
+	// alone a line for one that can run a part alone.
+	own   string
+	alone bool
 }
 
 // helpPage is the help page's lines for the set's language: the
@@ -609,12 +613,19 @@ func (a *App) helpPage() []helpLine {
 	out := make([]helpLine, 0, len(helpLines)+64)
 	d := a.language().Describe()
 	in := helpWords(d)
+	_, alone := a.partMover()
 	for _, l := range helpLines {
+		if l.alone && !alone {
+			continue
+		}
 		if !l.lang {
 			if l.plain != "" && d.NotesWord == "" {
 				l.text = l.plain
 			}
-			l.key, l.text, l.plain = in.Replace(l.key), in.Replace(l.text), ""
+			if l.own != "" && a.changesItself() {
+				l.text = l.own
+			}
+			l.key, l.text, l.plain, l.own, l.alone = in.Replace(l.key), in.Replace(l.text), "", "", false
 			out = append(out, l)
 			continue
 		}
@@ -660,8 +671,8 @@ var helpLines = []helpLine{
 	{text: ""},
 	{head: true, text: "PLAYING"},
 	{key: "Alt+Enter  or  ^E", text: "run the code: {Lang} takes it all, and changes only the {parts} that differ"},
-	{text: "A change is heard from the next bar, so a new {notes} starts in step (Settings › Changes heard: at once).", plain: "A change is heard from the next bar, so new notes start in step (Settings › Changes heard: at once)."},
-	{key: "Alt+e", text: "run the cursor's {part} alone: it (and the {parts} it uses) as it is now, the others as they were last run; from silence, it is all that plays"},
+	{text: "A change is heard from the next bar, so a new {notes} starts in step (Settings › Changes heard: at once).", plain: "A change is heard from the next bar, so new notes start in step (Settings › Changes heard: at once).", own: "When a change is heard is {Lang}'s own to say."},
+	{key: "Alt+e", text: "run the cursor's {part} alone: it (and the {parts} it uses) as it is now, the others as they were last run; from silence, it is all that plays", alone: true},
 	{key: "^G", text: "stop; the next run starts from the top of the bar"},
 	{key: "^P", text: "stop, or run the code again"},
 	{key: "^R", text: "start / stop recording a WAV"},

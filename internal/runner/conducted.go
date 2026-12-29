@@ -32,6 +32,9 @@ type Conduct struct {
 	// Voices is that a language which gives notes brings voices that sound
 	// them: nothing of the program's stands in for one.
 	Voices bool
+	// Notes is that it gives its notes ahead of time, and has itself when a change
+	// of the set is heard (Player.WaitForBar is nothing to it).
+	Notes bool
 }
 
 // Conducted is a language as the sequencer runs it, from what it answers
@@ -80,6 +83,7 @@ func (p readied) Steps(bpm float64) map[string]lang.Steps {
 
 func (r conducted) Reader() lang.Reader          { return r.c.Reader }
 func (r conducted) Engine() lang.Engine          { return r.c.Engine }
+func (r conducted) GivesNotes() bool             { return r.c.Notes }
 func (r conducted) HasVoices() bool              { return r.c.Voices }
 func (r conducted) OwnSound() string             { return r.c.Conductor.OwnSound() }
 func (r conducted) VersionOf(code string) string { return r.c.Conductor.VersionOf(code) }
