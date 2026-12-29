@@ -7,6 +7,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -344,6 +345,7 @@ func (a *App) addTemplates() {
 		return
 	}
 	version, sets := starter.Starters()
+	a.renewTemplates(sets)
 	if a.cfg.Templates >= version {
 		return
 	}
@@ -362,6 +364,43 @@ func (a *App) addTemplates() {
 	_ = a.saveCfg()
 	if len(added) > 0 {
 		a.say(fmt.Sprintf("%d template sets are in your sets folder: ^O opens one (template-house, …), and the Sets page lists them", len(added)), false)
+	}
+}
+
+// renewTemplates gives the template sets that nobody changed since an earlier
+// release wrote them today's text, once, and says so. One with a mix or a sound of
+// the person's beside it stays as it is, and has today's put next to it. The samples
+// that four of them had their drums from are gone.
+func (a *App) renewTemplates(sets []lang.Entry) {
+	if a.cfg.Renewed >= templates.Renewal {
+		return
+	}
+	renewed, beside, has, err := templates.Renew(paths.SetsDir(), sets, chosen.Keeps)
+	if err != nil {
+		a.say("the template sets were not brought up to date: "+withoutPath(err), true)
+		return
+	}
+	if !has { // the language that is here has only the ones released before
+		return
+	}
+	a.cfg.Renewed = templates.Renewal
+	_ = a.saveCfg()
+	named := func(files []string) string {
+		var names []string
+		for _, n := range files {
+			names = append(names, chosen.SetName(n))
+		}
+		return andList(names)
+	}
+	var says []string
+	if len(renewed) > 0 {
+		says = append(says, "brought up to date, as you had not changed them: "+named(renewed))
+	}
+	if len(beside) > 0 {
+		says = append(says, "new beside the ones you worked on, which are left as they are: "+named(beside))
+	}
+	if len(says) > 0 {
+		a.say(strings.Join(says, "; ")+". The drums of the ones from before came from samples that are no longer there: these have Glicol's own synths", false)
 	}
 }
 
@@ -388,6 +427,7 @@ func (a *App) loadInitial(o Options, first bool) {
 		} else {
 			a.setName, a.toMake = chosen.SetName(o.File), absOf(paths.Expand(o.File))
 			if err := a.speak(o.File); err != nil {
+				a.setName, a.toMake = "", ""
 				a.say(clean.Line(err.Error()), true)
 			}
 			text = a.firstSet()
@@ -444,11 +484,23 @@ func (a *App) loadInitial(o Options, first bool) {
 		}
 		a.loadSound(false)
 	}
+	if file := cmp.Or(a.setFile, a.toMake); file != "" { // later is told as it is opened
+		if as := chosen.ReadAs(file); as != "" && !a.statusErr {
+			a.say(cmp.Or(a.status, a.setName+" is open")+" ("+as+")", false)
+		}
+	}
 	switch {
 	case later != "":
 		a.loadSetAs(later, begun)
 	case fresh:
 		a.newSet()
+	case a.lang == nil && chosen.Else() != nil:
+		// the set asked for was not opened, and there is no main language: what
+		// is typed is in the one there is. What was said stays to be read
+		l := a.lastLanguage()
+		if !a.whenLoaded(l, func(bool) { _ = a.speakIn(l) }) {
+			_ = a.speakIn(l)
+		}
 	}
 }
 
@@ -1646,6 +1698,9 @@ func (a *App) loadSetAs(name string, how opening) {
 	from := ""
 	if !inSetsFolder(p) {
 		from = " from " + shortPath(filepath.Dir(p))
+	}
+	if as := chosen.ReadAs(p); as != "" {
+		from += " (" + as + ")"
 	}
 	a.openState(p, "loaded "+a.setName+from, how)
 	a.loadSound(false)

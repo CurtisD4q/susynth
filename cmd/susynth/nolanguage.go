@@ -33,6 +33,13 @@ func needsLanguage(args []string) bool {
 		!slices.ContainsFunc(args[1:], func(a string) bool { return a == "-h" || a == "-help" || a == "--help" })
 }
 
+// opensEditor reports whether the program started with args is the editor: with
+// no command, but a set's file or an option of the editor's at most. A word that
+// is neither may be a command added later.
+func opensEditor(args []string) bool {
+	return len(args) == 0 || strings.HasPrefix(args[0], "-") || chosen.IsSet(args[0]) || strings.ContainsRune(args[0], filepath.Separator)
+}
+
 // noLanguage is what a person is told who has no language, and what to
 // type to have one. why is what chosen.Why gave.
 func noLanguage(why error) string {
@@ -44,7 +51,7 @@ func noLanguage(why error) string {
 		add = "add -replace"
 		fmt.Fprintf(&b, "susynth cannot use the %s module you added: %v\nPut a good one in its place:\n\n", chosen.Name, why)
 	} else if others := besideMain(); len(others) > 0 {
-		fmt.Fprintf(&b, "susynth can check, render, export, hear and soak sets in %s. For the editor, for a %s set, and to have a set written, it needs the %s module too.\n",
+		fmt.Fprintf(&b, "susynth plays sets in %s. For a %s set, and for this command, it needs the %s module too.\n",
 			strings.Join(others, ", "), chosen.Ending, chosen.Name)
 	} else {
 		b.WriteString("susynth has no language yet, so it cannot play a set. Each live-coding language is a module that you add: one of these, or both.\n")
@@ -53,8 +60,14 @@ func noLanguage(why error) string {
 		if !k.IsLanguage() || (broken || len(besideMain()) > 0) && k.Name != chosen.Name {
 			continue
 		}
+		add := add
 		if !broken {
-			fmt.Fprintf(&b, "\n%s: %s (%s)\n\n", k.Title, k.Brings(), k.Size())
+			fmt.Fprintf(&b, "\n%s: %s (%s)\n", k.Title, k.Brings(), k.Size())
+			if _, err := os.Stat(filepath.Join(modulesDir(), k.Name)); err == nil { // one from before it had its language
+				add = "add -replace"
+				b.WriteString("The one you have does not play sets: a later one, put in its place, does.\n")
+			}
+			b.WriteString("\n")
 		}
 		b.WriteString(strings.ReplaceAll(k.HowTo("  "), "susynth modules add ", "susynth modules "+add+" "))
 	}
