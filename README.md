@@ -5,8 +5,9 @@ A terminal instrument for live-coding music. You write code in an editor pane, p
 Rust, no browser and no external player programs.
 
 **Add a language first.** A fresh susynth plays nothing: each live-coding language is a
-**module**, a folder you add once. There is one today, **[Glicol](https://glicol.org)**, whose
-code is chains of nodes. With susynth [installed](#install), these two commands add it:
+**module**, a folder you add once. There are two today: **[Glicol](https://glicol.org)**, whose
+code is chains of nodes, and **[Sonic Pi](https://sonic-pi.net)**, whose code is Ruby, on Linux only
+([its module](#add-the-modules)). With susynth [installed](#install), these two commands add Glicol:
 
 ```
 git clone https://github.com/CurtisD4q/susynth-glicol-module
@@ -89,7 +90,7 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
 * [Use more than one monitor](#use-more-than-one-monitor): Tracks, the piano roll, the Mixer, the log, the MIDI device or a panel in windows of their own
 * [Plug-ins and instruments](#plug-ins-and-instruments): CLAP and VST3 instruments and effects, presets, SFZ instruments, the built-in singer and tone
 * [Play with others](#play-with-others): Link, MIDI out and MIDI learn, live audio input and bounces, OSC and scripts
-* [Modules](#modules): what you add to susynth and take away again: Glicol and the effects today ([add the modules](#add-the-modules)), other languages later
+* [Modules](#modules): what you add to susynth and take away again: the languages, Glicol and Sonic Pi, and the effects, which come with Sonic Pi ([add the modules](#add-the-modules))
 * [Glicol here](#glicol-here): the language, what differs from glicol.org, samples
 * [Keys](#keys), and [the mouse](#the-mouse): click, drag to select, the wheel, right-click menus
 * [Reference](#reference): where things are kept, build, tools, libraries, verification status, known gaps
@@ -208,7 +209,7 @@ To **run** a prebuilt binary:
 | A language | **Yes, to play anything** | The Glicol module, about 36 MB: [add the modules](#add-the-modules). It has Glicol's engine and its nodes. git fetches it, or you download it. |
 | Disk space | Yes | About 28 MB for the program and its helper, about 36 MB for the Glicol module, and about 40 MB of cache: the module's files compiled for this computer, made the first time they are used. A set with JavaScript in it (`##...#`) adds about 75 MB to that, once. |
 | Rust, a browser, Glicol itself | No | Glicol's engine is in the module, already built. No other music software is needed. |
-| Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module. Linux only, a download of about 2 MB: [add the modules](#add-the-modules). |
+| Effects (reverb, echo, the filters…) | To play a set that uses them (`// keys through reverb`) | The Sonic Pi module, which has Sonic Pi the language too, with its synths and samples. Linux only, a download of about 63 MB, and 86 MB installed: [add the modules](#add-the-modules). |
 | Your own samples | Optional | `.wav` or `.flac` files in the samples folder. |
 | Plug-ins | Optional | CLAP plug-ins (Linux, macOS) and VST3 plug-ins (Linux). |
 | MIDI devices | Optional | Linux: a controller in for MIDI learn; a raw device (for example `/dev/snd/midiC1D0`) for MIDI out. |
@@ -273,7 +274,9 @@ tar xzf glicol-*.tar.gz
 susynth modules add glicol
 ```
 
-**The Sonic Pi module** is a program, for Linux only. Download the `sonicpi-….tar.gz` of
+**The Sonic Pi module** is a program, for Linux only. It has the language, for sets in files that end in
+`.rb`, with 42 synths and 195 samples of Sonic Pi's, and 40 effects, which sets in any language can use. It
+is a download of about 63 MB, and 86 MB installed. Download the `sonicpi-….tar.gz` of
 [its latest release](https://github.com/CurtisD4q/susynth-sonicpi-module/releases/latest), and
 where you put it:
 
@@ -282,8 +285,8 @@ tar xzf sonicpi-*.tar.gz
 susynth modules add sonicpi
 ```
 
-Or build it, with Go 1.26 or newer and the internet (the build fetches susynth's public
-packages):
+Or build it, with Go 1.26 or newer, Node.js and the internet (the build fetches susynth's public
+packages, Ruby and the samples):
 
 ```
 git clone https://github.com/CurtisD4q/susynth-sonicpi-module
@@ -2493,11 +2496,11 @@ bar, and an export or `render` makes it as it goes, so the file has it too.
 ## Modules
 
 susynth takes its languages as modules: each one is added or taken away without building
-susynth again, and susynth itself holds none. One language is given out today, Glicol, in the Glicol
-module (https://github.com/CurtisD4q/susynth-glicol-module). A set is in the language that has its
+susynth again, and susynth itself holds none. Two are given out today: Glicol, in the Glicol
+module (https://github.com/CurtisD4q/susynth-glicol-module), and Sonic Pi, in the Sonic Pi module
+(https://github.com/CurtisD4q/susynth-sonicpi-module), which has the effects as well. A set is in the language that has its
 file's ending, in the editor and in the commands (`check`, `render`, `export`, `midi`, `hear` and the
-rest); one that a language cannot do says so. The effects are the
-Sonic Pi module's (https://github.com/CurtisD4q/susynth-sonicpi-module).
+rest); one that a language cannot do says so.
 [Add the modules](#add-the-modules) has the commands.
 
 A module is a folder with a `module.json` and the files that names. A language's code is
@@ -2981,6 +2984,6 @@ who is no lawyer, which licence covers which part of susynth and its modules.
 Apache 2.0, copyright Curtis D4Q (`LICENSE`, `NOTICE`). `LICENSES.md` lists what in this
 repository is under another licence, and where it is: one table the program holds, the sung
 vowels' formants, is Sonic Pi's, under the Eclipse Public License 2.0. Each module has its own: the Glicol
-module (Glicol's engine and our Glicol code) is MIT; the Sonic Pi module (the effects) is GPL-3.0 and a program of its own. Versions up to 1.5.2
+module (Glicol's engine and our Glicol code) is MIT; the Sonic Pi module (the language, its synths and samples, and the effects) is GPL-3.0 and a program of its own. Versions up to 1.5.2
 had all of these inside one program, released under MIT: what is our own in them stays under MIT,
 and what came from others is under its own licence.
