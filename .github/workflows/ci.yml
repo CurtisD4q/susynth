@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [corpus, corpus-modules, live, live-plans, modhost, editor, rest]
+        part: [corpus, corpus-modules, live, live-plans, modhost, editor, commands, commands-modules, rest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -53,6 +53,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: Each test is in one part of the race detector's
+        run: scripts/race-part.sh check
       - uses: golangci/golangci-lint-action@v8
         with:
           version: v2.16.0
