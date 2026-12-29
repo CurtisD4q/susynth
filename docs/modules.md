@@ -206,12 +206,18 @@ is used by the susynth that is open until it is closed.
 
 **Write it.** In a repository of your own, with Go 1.26 or newer:
 
-1. `go mod init example.org/taps`, then `go get github.com/CurtisD4q/susynth@main`.
-   **The `@main` is needed.** Without it Go takes release 1.5.2, which is from before the kit
-   and before the program's address changed, and stops with `module declares its path as:
-   github.com/susynth/susynth-glicol`. Go takes no release of susynth from 2.0.0 on by its
-   number, since the program's address does not end in `/v2`. The download is the whole of
-   susynth, since the kit is a folder of it: about 9 MB, and 15 MB unpacked.
+1. `go mod init example.org/taps`, then take the kit by **the commit of a release** of susynth, 2.1.0 or later:
+
+   ```sh
+   at=$(git ls-remote https://github.com/CurtisD4q/susynth v2.1.0 | cut -f1)   # the release's commit
+   go get github.com/CurtisD4q/susynth/kit/...@$at
+   ```
+
+   `go.mod` then names that commit, and stays with it until you take another. **The release's number itself
+   does not work** (`@v2.1.0`: `module path must match major version`), since the program's address does not end in
+   `/v2`; without a commit Go takes release 1.5.2, which is from before the kit; and `@main` is
+   another susynth each day. The download is the whole of susynth, since the kit is a folder of it: about 9 MB, and 15 MB
+   unpacked.
 2. Write a type with `Describe` and `Read` (a `lang.Reader`, from `kit/lang`), and a `main`
    package that serves it: `func init() { modguest.Serve(myReader{}) }` and an empty
    `func main() {}`.
@@ -237,7 +243,8 @@ you can copy as your `main.go`; it calls itself `knock` and reads `.knock` files
 ```sh
 mkdir knock && cd knock
 go mod init example.org/knock
-go get github.com/CurtisD4q/susynth@main
+at=$(git ls-remote https://github.com/CurtisD4q/susynth v2.1.0 | cut -f1)
+go get github.com/CurtisD4q/susynth/kit/...@$at
 cp "$(go list -m -f '{{.Dir}}' github.com/CurtisD4q/susynth)/kit/example/knock/main.go" .
 chmod u+w main.go
 GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o reader.wasm .   # about 4 MB
