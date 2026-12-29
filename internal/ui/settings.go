@@ -89,7 +89,7 @@ var settingRows = [numSettings]settingRow{
 	setLinkStart:   {"Link start/stop", "start and stop with the other Link programs that share theirs"},
 	setLinkQuantum: {"Link bar length", "beats in the bar you share with the others: your first run waits for a multiple of it (4 unless the others use another)"},
 	setLinkOffset:  {"Link offset", "milliseconds: raise it if you are heard late beside the others, lower it if early (it makes up for delay that cannot be measured, such as wireless speakers)"},
-	setChangeOn:    {"Changes heard", "next bar: {Lang}'s way, so [[a new {notes} is||new notes are]] in step with the others; at once: within a few milliseconds"},
+	setChangeOn:    {"Changes heard", "[[next bar: {Lang}'s way, so a new {notes} is in step with the others; at once: within a few milliseconds||when a change is heard is {Lang}'s own to say, whichever this is]]"},
 	setInternal:    {"Internal synth", "off = {Lang} is not heard here: only the MIDI output and SuperDirt play its notes"},
 	setOSC:         {"OSC → SuperDirt", "send every note [[{Lang}'s {notes}s play||the set plays]] to SuperDirt, as /dirt/play bundles over UDP"},
 	setOSCAddr:     {"OSC address", "Enter to edit host:port (SuperDirt default 127.0.0.1:57120)"},

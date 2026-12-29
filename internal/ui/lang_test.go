@@ -219,10 +219,17 @@ func TestTheEditorSpeaksTheSetsLanguage(t *testing.T) {
 		}
 	}
 	// taps has no word for where notes are written: the plain wording
-	if s := a.w(settingRows[setChangeOn].hint); !strings.Contains(s, "taps's way, so new notes are in step") || strings.Contains(s, "[[") {
+	// a change comes on the bar where Glicol plays and Settings say so
+	if s := a.screen(pagePlay).TopInfo(); strings.Contains(s, "bar") || strings.Contains(s, "[") {
+		t.Errorf("over a set in taps it says %q", s)
+	}
+	if s := a.w(settingRows[setChangeOn].hint); !strings.Contains(s, "heard is taps's own to say") || strings.Contains(s, "[[") {
 		t.Errorf("the changes-heard setting, in taps: %q", s)
 	}
 	a.lang = nil
+	if s := a.screen(pagePlay).TopInfo(); !strings.HasSuffix(s, "a change lands on the bar") {
+		t.Errorf("over a set in Glicol it says %q", s)
+	}
 	if s := a.w(settingRows[setChangeOn].hint); s != "next bar: Glicol's way, so a new seq is in step with the others; at once: within a few milliseconds" {
 		t.Errorf("the changes-heard setting, in Glicol: %q", s)
 	}

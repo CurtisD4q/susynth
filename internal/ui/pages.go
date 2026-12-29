@@ -660,7 +660,7 @@ var helpLines = []helpLine{
 	{text: ""},
 	{head: true, text: "PLAYING"},
 	{key: "Alt+Enter  or  ^E", text: "run the code: {Lang} takes it all, and changes only the {parts} that differ"},
-	{text: "A change is heard from the next bar, so a new {notes} starts in step (Settings › Changes heard: at once).", plain: "A change is heard from the next bar, so new notes start in step (Settings › Changes heard: at once)."},
+	{text: "A change is heard from the next bar, so a new {notes} starts in step (Settings › Changes heard: at once).", plain: "When a change is heard is {Lang}'s own to say."},
 	{key: "Alt+e", text: "run the cursor's {part} alone: it (and the {parts} it uses) as it is now, the others as they were last run; from silence, it is all that plays"},
 	{key: "^G", text: "stop; the next run starts from the top of the bar"},
 	{key: "^P", text: "stop, or run the code again"},

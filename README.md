@@ -1238,10 +1238,8 @@ next set in the list. It comes in on the next bar.
 ## Play a Sonic Pi set
 
 A file that ends in `.rb` is a set in [Sonic Pi](https://sonic-pi.net)'s language: Ruby, with words such as `play`, `sleep` and
-`live_loop`. The [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) reads it and plays it, from its version 0.2.0 on, with
-Sonic Pi's synths, samples and effects. Sonic Pi itself is not needed. Linux only, for now.
-
-**Add the modules.** The Sonic Pi module plays `.rb` sets: [how to add it](#add-the-modules).
+`live_loop`. The [Sonic Pi module](https://github.com/CurtisD4q/susynth-sonicpi-module) plays it, from its version 0.2.0 on, with
+Sonic Pi's synths, samples and effects: [how to add it](#add-the-modules). Sonic Pi itself is not needed. Linux only, for now.
 
 **A first loop.** Put this in a file called `first.rb`, and open it with `susynth first.rb`:
 
@@ -1262,18 +1260,19 @@ live_loop :tune do
 end
 ```
 
-`Alt+Enter` plays it and `^G` stops it. If you have not met Sonic Pi:
+`Alt+Enter` plays it and `^G` stops it (not `Alt+r` and `Alt+s`, as in Sonic Pi). If you have not met Sonic Pi:
 
-* `live_loop :drums do … end` goes round for ever, and has a name. Each is a **track**, with its own fader, meter and steps.
+* `live_loop :drums do … end` goes round for ever, and has a name. Each is a **track**, with its own fader, meter and steps. What plays outside a loop is the track `main`.
 * `play :e3` is a note: a name, or a number (`play 52`). `sample :bd_tek` is a recording. What follows, as `release: 0.2`, says how.
 * `sleep 1` waits a beat. Without one, everything in a loop sounds at once, and a loop with none at all is stopped.
-* `use_bpm 100` is the tempo. It is 120 if you do not say, as in Sonic Pi since 5.1. Before, it was 60: put `use_bpm 60` at the top of an older set that names none, or it plays twice as fast.
+* `use_bpm 100` is the tempo. It is 120 if you do not say, as in Sonic Pi since 5.1. Before, it was 60: a set that was written for an older Sonic Pi and names no tempo wants `use_bpm 60` at its top, or it plays twice as fast.
 
-[Sonic Pi's tutorial](https://sonic-pi.net/tutorial.html) teaches the language from the beginning, and what it teaches plays here but for what is named below.
+[Sonic Pi's tutorial](https://sonic-pi.net/tutorial.html) teaches the language from the beginning, and what it teaches plays here but for what is named below. Some of the
+sounds it uses most, such as `:loop_amen` and `:bd_haus`, are among those that are left out: they are silent here. A sample of your own by that name plays instead.
 
-**Change it while it plays.** Edit a line and press `Alt+Enter` again. A loop you changed goes over to its new version at once, at the
-same place in its round, and the others play on. `Alt+e` runs only the loop the cursor is in. If the new version has a mistake, you read why, with
-its line, and the one that worked plays on.
+**Change it while it plays.** Edit a line and press `Alt+Enter` again. As in Sonic Pi, a loop you changed plays the round it is in to its end, and the next round is the
+new one; the others play on, and a loop that is new begins at once. **Changes heard** in Settings makes no difference to that. If the new version has a mistake, you read why, with its line, and the one that worked
+plays on. Otherwise than in Sonic Pi, a loop you take out of the set stops, and what plays outside a loop begins again. A synth or an effect that you change *above* a loop is heard when the loop begins anew, and you are told so.
 
 **Effects** go round what they are for. They can lie in each other, and `control` changes one, or a note, as it sounds:
 
@@ -1339,15 +1338,15 @@ The last line gives the loop's notes to an [SFZ instrument](#sfz-instruments-wit
 plays an instrument goes by the comments' effects, and not by a `with_fx`.
 
 **From the shell,** as for any set: `susynth check first.rb` says what is wrong in it, `susynth render -seconds 30 first.rb` makes a WAV, and with
-`-stems` one for each loop.
+`-stems` one for each loop. `check` names each sound that is left out, and passes: the set plays without it.
 
-<!-- MIDI and OSC: one sentence to come with them -->
+**MIDI and OSC.** MIDI (`midi :e3`) goes to the output chosen in Settings, whatever port the set names. OSC (`osc "/go", 1`) is off until you turn on *OSC from sets* in Settings. A render sends neither.
 
 **What is not as in Sonic Pi**
 
 * **Some sounds are left out,** because no clear licence was found for them: 22 synths, among them `:blade`, `:hoover`, `:tech_saws`, `:kalimba`, `:rhodey` and the
   `:sc808_` drums, and 11 samples, among them `:bd_haus`, `:loop_amen` and `:loop_breakbeat`. Such a one is silent, nothing plays in its place, and the
-  set tells you, at its line. A file of your own by that name plays instead.
+  set tells you, at its line. A sample can be your own: a file by its name in the samples folder plays instead.
 * **Chance falls otherwise.** `rrand`, `choose` and `shuffle` give the same each time, as in Sonic Pi, but not the same as Sonic Pi: its tables of random numbers name no
   licence, so the module has its own. If Sonic Pi is installed on this computer, or lies in the folder `sonicpi-tables`, its own tables play, and the notes are
   Sonic Pi's. [The module's page](https://github.com/CurtisD4q/susynth-sonicpi-module/blob/main/language/README.md#random-numbers) says how.
