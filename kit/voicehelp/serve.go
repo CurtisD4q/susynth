@@ -288,11 +288,12 @@ func (p *served) run(src Source) {
 
 // skip is for a helper that was held up, and is behind where susynth reads: what is past is
 // not made, as nobody hears it, and to make it first would keep all that comes late for as
-// long as that takes. It goes on a little after where susynth is, to be in time there. The
+// long as that takes. It goes on as far ahead of susynth as it is to be: nearer, a busy
+// computer has it late again and again. The
 // notes whose moment is past are left out, and that is said; what sounds goes on; and what changes or
 // ends an effect is done.
 func (p *served) skip(read int64) {
-	to := min(read+int64(p.rate)/50, p.upTo) // notes that are not given yet are still to come
+	to := min(read+AheadOf(p.rate), p.upTo) // notes that are not given yet are still to come
 	if p.steps {
 		to -= (to - p.base) % Block
 	}

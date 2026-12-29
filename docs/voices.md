@@ -228,8 +228,8 @@ again every tenth of a millisecond (`kit/beside`, `Sleep` and `Wake`).
 - **Add** the notes of a slot together. Do not limit or clip the sum.
 - **What is not sound** (NaN, an infinity) must not be written. susynth reads such a value, and any
   past 65,536, as silence. `voicehelp.Serve` ends a voice that gives one, and says so.
-- **A helper that is late.** Where `read` has gone past what is made, what is past is not made: go on from a little after
-  `read`, with silence before it, leave out the notes whose moment has gone, and count them in `late`. A helper that
+- **A helper that is late.** Where `read` has gone past what is made, what is past is not made: go on from *RATE* / 10
+  after `read`, with silence before it, leave out the notes whose moment has gone, and count them in `late`. A helper that
   worked through the past first would stay late for as long as that takes. `voicehelp.Serve` does this.
 - **A note that is late.** One whose frame is made already starts at once, at the next frame to be
   made, if it is no more than 0.05 s late. A later one is left out, and counted in `late`.
