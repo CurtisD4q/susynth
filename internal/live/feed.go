@@ -132,6 +132,8 @@ type feed struct {
 	// tick; until then each is heard under its own name.
 	tracks  atomic.Pointer[map[string]string]
 	strange []string
+	// beat is the engine's at the block that is made, and beatBPM its tempo (TakeBeat)
+	beat, beatBPM float64
 	// moving: the tempo was another at the last tick than the one before
 	moving bool
 }
@@ -309,7 +311,26 @@ func (f *feed) close() {
 	f.mu.Unlock()
 }
 
+// TakeBeat is engine.BeatTaker: the beat at the first frame of the block to come, and the tempo.
+func (f *feed) TakeBeat(beat, bpm float64) {
+	f.mu.Lock()
+	f.beat, f.beatBPM = beat, bpm
+	f.mu.Unlock()
+}
+
+// barFor is the bar that the tempo given to the language goes by. Glicol counts in bars
+// of four beats, and is given a tempo that makes one as long as the set's bar. A language
+// of notes is given the tempo as it is written: only susynth's own bars are of another
+// length.
+func (f *feed) barFor(bar float64) float64 {
+	if in := f.lang(); in.Runner != nil && in.Reader().Describe().Kind == lang.Notes {
+		return 4
+	}
+	return bar
+}
+
 func (f *feed) setBPM(bpm, bar float64) {
+	bar = f.barFor(bar)
 	f.mu.Lock()
 	was := f.bpm
 	f.bpm, f.bar = bpm*4/bar, bar
@@ -510,6 +531,9 @@ type restart struct {
 // and a tempo changed as it plays leaves its seqs part-way through a bar).
 // nil takes back one not yet made.
 func (f *feed) restartOn(r *restart) {
+	if r != nil {
+		r.bar = f.barFor(r.bar)
+	}
 	if r != nil && r.code != nil {
 		r.steps = stepsBack(r.code.Steps(r.bpm*4/r.bar), r.back)
 	}
@@ -998,6 +1022,7 @@ func (f *feed) prepare() error {
 		}
 		f.sentBar = wait
 	}
+	f.vm.BeatIs(f.beat + float64(f.lead)*f.beatBPM/60/engine.SampleRate)
 	if !f.sentAny || f.bpm != f.sentBPM {
 		if err := f.vm.SetTempo(f.bpm); err != nil {
 			return err

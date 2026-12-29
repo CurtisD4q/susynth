@@ -114,6 +114,8 @@ type App struct {
 	langName    string      // and what it is called, with what plays it (tongue)
 	langRun     runner.Runner
 	langMu      sync.RWMutex    // an export reads the language while another set may be opened
+	tookBack    string          // the file of the recovery copy that is open, until it is saved
+	loading     string          // the set that waits for its language to be ready
 	opening     int             // counts the sets opened and asked for: toLoad's
 	notPlayed   error           // why the sequencer does not play the set; nil: it does
 	ahead       readAhead       // the set as it was last read, to draw (lastread.go)
@@ -322,6 +324,7 @@ func Run(o Options) error {
 	}
 	defer a.shutdown()
 	a.rec = a.recovery(o)
+	a.sayAskedFirst()
 	a.inMint = true
 	mint.ToastDuration = 4 * time.Second
 	a.sayReadAs()
@@ -1306,7 +1309,11 @@ func (a *App) pollSeq() {
 				a.marks[i] = true
 			}
 			msg := fmt.Sprintf("running lines %d–%d", n.First, n.Last)
-			if n.When != "" {
+			switch n.When {
+			case "":
+			case live.OnOwn:
+				msg += " " + a.heardWhen()
+			default:
 				msg += " on the next " + n.When
 			}
 			if time.Since(a.statusAt) < 2*time.Second && !a.statusErr {

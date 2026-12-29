@@ -112,6 +112,13 @@ func TestASetWithAMistakeIsRefused(t *testing.T) {
 	if err := p.Update("lead:\n  play sixty\n"); !errors.As(err, &refused) || refused.Mistakes[0].Line != 2 {
 		t.Fatalf("a mistake on line 2: %v", err)
 	}
+	if err := p.Update("lead:\n  play sixty\n  nothing such\n  play 60 and so on\n"); err == nil || !strings.HasPrefix(err.Error(), "line 2: ") || !strings.HasSuffix(err.Error(), " (and 2 more)") {
+		t.Errorf("three mistakes: %v", err)
+	}
+	two := &Refused{Mistakes: []lang.Mistake{{Line: 1, Text: "it may be wrong", Warning: true}, {Line: 3, Text: "it is wrong"}}}
+	if two.Error() != "line 3: it is wrong (and 1 more)" {
+		t.Errorf("what it was refused for comes after a warning: %v", two)
+	}
 	if after := len(played(t, p, 1, 480)); after == 0 || before == 0 {
 		t.Errorf("%d notes in the second before, %d in the one after: what played has stopped", before, after)
 	}

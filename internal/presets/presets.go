@@ -82,7 +82,7 @@ func (s Shelf) Own(dir string) []Preset {
 		if err != nil {
 			continue
 		}
-		out = append(out, s.Read(name, string(b), true))
+		out = append(out, s.Read(name, paths.SetText(string(b)), true))
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out

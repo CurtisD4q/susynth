@@ -264,7 +264,7 @@ func (a *App) useState(st *songstate.State, how opening) (left int) {
 			}
 		}
 	}
-	same := st.TextHash == songstate.Hash(text)
+	same := st.TextHash == songstate.Hash(text) || a.hashAsWritten() == st.TextHash
 	if v := st.View; v != nil && how != performed {
 		for side, name := range sideNames {
 			if name == v.Side {
@@ -294,6 +294,16 @@ func (a *App) useState(st *songstate.State, how opening) (left int) {
 	a.songPlugs, a.songFavs = st.Plugins, st.Favourites
 	a.keepPlugSounds()
 	return left
+}
+
+// hashAsWritten is the hash of the set's file as it is on the disk. Up to 2.0.3 that was the hash kept, of a set
+// with a no-break space in it too, and its history is still its own.
+func (a *App) hashAsWritten() string {
+	b, err := os.ReadFile(a.setFile)
+	if err != nil || len(b) > paths.MaxSet || !sameSet(string(b), a.ed.Text()) {
+		return ""
+	}
+	return songstate.Hash(string(b))
 }
 
 // openState is a set just put in the editor from setPath taking up the

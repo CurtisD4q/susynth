@@ -74,6 +74,20 @@ func TestASusynthWithNoLanguage(t *testing.T) {
 		t.Fatalf("removing it: %d\n%s", code, said)
 	}
 
+	// the ending is said, and which module had it
+	song := filepath.Join(dir, "song.rounds")
+	os.WriteFile(song, []byte("lead:\n  play 60\n"), 0o644)
+	for _, args := range [][]string{{song}, {"check", song}, {"render", "-o", out, song}} {
+		if said, code := run(args...); code != 1 || !strings.Contains(said, "song.rounds: no language here has .rounds sets: the rounds module had them, and was taken away") || !strings.Contains(said, "susynth has no language yet") {
+			t.Errorf("susynth %s: %d\n%s", strings.Join(args, " "), code, said)
+		}
+	}
+	other := filepath.Join(dir, "song.other")
+	os.WriteFile(other, nil, 0o644)
+	if said, _ := run("check", other); !strings.Contains(said, "song.other: no language here has .other sets. They need the module of their language") {
+		t.Errorf("an ending of nobody's:\n%s", said)
+	}
+
 	src, err := modtest.Glicol.Source()
 	if err != nil {
 		t.Fatal(err)

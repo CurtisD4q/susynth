@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -21,6 +22,10 @@ const (
 	maxLength  = 86400   // how long a note is held, in seconds
 	maxID      = 1 << 40 // the number of a note or an effect is below it
 )
+
+// halfFrame is how far a time may be from the one it is meant to be: half of what a
+// frame of the sound lasts, which nobody hears.
+const halfFrame = 0.5 / 48000
 
 // Notes is a module's reader as what plays a set (lang.NotePlayer). It is of a
 // Reader opened for that, and not of the one that reads for the editor: what it
@@ -81,6 +86,17 @@ func (n *notes) Until(to float64, most int) (lang.Given, error) {
 		return lang.Given{}, err
 	case a.Given == nil:
 		return lang.Given{}, errors.New("it does not say what plays")
+	}
+	// a number that was written with fewer places than it was asked in is meant to be
+	// that one: the end of what was asked for, and the end of what was given before
+	full := most > 0 && len(a.Given.Events) >= most
+	switch upTo := a.Given.UpTo; {
+	case upTo > to && upTo-to <= halfFrame, upTo < to && to-upTo <= halfFrame && !full:
+		a.Given.UpTo = to
+	case upTo < n.upTo && n.upTo-upTo <= halfFrame:
+		a.Given.UpTo = min(n.upTo, to)
+	}
+	switch {
 	case len(a.Given.Events) > maxGiven || most > 0 && len(a.Given.Events) > most:
 		return lang.Given{}, errors.New("it gives more at once than it was asked for")
 	case a.Given.UpTo > to || a.Given.UpTo < min(n.upTo, to):
@@ -88,6 +104,11 @@ func (n *notes) Until(to float64, most int) (lang.Given, error) {
 	}
 	out, last := lang.Given{UpTo: a.Given.UpTo}, n.upTo
 	for _, e := range a.Given.Events {
+		if e.At < last && last-e.At <= halfFrame {
+			e.At = last
+		} else if e.At > to && e.At-to <= halfFrame {
+			e.At = math.Nextafter(to, 0)
+		}
 		// at UpTo itself there may be more to come (lang.Given)
 		got, ok, why := e, false, reason{}
 		switch {

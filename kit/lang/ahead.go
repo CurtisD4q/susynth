@@ -65,7 +65,11 @@ type Run struct {
 	// and effects (Event.ID) then begin again too, and what was open is over,
 	// and is not said to end.
 	Afresh bool `json:"afresh,omitempty"`
-	// Tempo is the program's, for a set that says none, in beats a minute.
+	// Beat is the beat that the program's bars are at at At, counted from 0 at the set's
+	// start. Where the tempo has changed since then it is not At by the tempo: a language
+	// whose parts are to stay in time with the bars places them by it.
+	Beat float64 `json:"beat"`
+	// Tempo is the tempo to play at, in beats a minute.
 	Tempo float64 `json:"tempo,omitempty"`
 	// Samples and Voices are the names the program can play: samples, and
 	// its own instruments. A set may name others, which is worth a Warning.

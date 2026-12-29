@@ -78,6 +78,20 @@ func DataDir() string {
 	return under(Expand("~/.local/share"))
 }
 
+// RecoveryDir is where copies of unsaved work are kept for whoever has a data folder
+// of their own (SUSYNTH_DATA): in it, so that two who keep their things apart are not
+// offered each other's. "" where none is said: they are then where a program's state is.
+func RecoveryDir() string {
+	d := env("DATA")
+	if d == "" {
+		return ""
+	}
+	if a, err := filepath.Abs(Expand(d)); err == nil {
+		return filepath.Join(a, "recovery")
+	}
+	return ""
+}
+
 // SetsDir holds saved sets (.glicol files).
 func SetsDir() string { return filepath.Join(DataDir(), "sets") }
 
@@ -86,7 +100,7 @@ func SetsDir() string { return filepath.Join(DataDir(), "sets") }
 // memory.
 const MaxSet = 1 << 20
 
-// ReadSet reads a set or a plan, or says that the file is too big to be one.
+// ReadSet reads a set or a plan as SetText has it, or says that the file is too big to be one.
 func ReadSet(file string) ([]byte, error) {
 	f, err := Open(file)
 	if err != nil {
@@ -100,7 +114,7 @@ func ReadSet(file string) ([]byte, error) {
 	if len(b) > MaxSet {
 		return nil, fmt.Errorf("%s is over %d MB: too big to be a set or a plan", filepath.Base(file), MaxSet>>20)
 	}
-	return b, nil
+	return []byte(SetText(string(b))), nil
 }
 
 // Open opens a file that a person names, to be read. A pipe is opened where

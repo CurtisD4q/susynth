@@ -2,16 +2,21 @@ package ui
 
 import (
 	"context"
+	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/CurtisD4q/susynth/internal/ahead"
 	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/knocktest"
 	"github.com/CurtisD4q/susynth/internal/live"
 	"github.com/CurtisD4q/susynth/internal/modules"
 	"github.com/CurtisD4q/susynth/internal/tapstest"
+	"github.com/CurtisD4q/susynth/kit/example/rounds"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 const (
@@ -163,6 +168,47 @@ func TestTheOtherLanguagesSetLeavesTheMusicAlone(t *testing.T) {
 	}
 }
 
+// A set in a language of notes is not mixed into another: that is said before anything is touched, on Play and
+// on Perform, and what plays goes on, the editor as it was.
+func TestASetOfNotesIsNotMixedIn(t *testing.T) {
+	a, goes := playingApp(t)
+	open := func() (lang.NotePlayer, io.Closer, error) { return rounds.New(), nil, nil }
+	t.Cleanup(chosen.Shelve("rounds", []string{".rounds"}, ahead.Runner(rounds.New(), open, ahead.Options{})))
+	for name, part := range map[string]string{"one.rounds": "lead", "two.rounds": "side"} {
+		if err := os.WriteFile(in(name), []byte("tempo 120\n\n"+part+":\n  play 60 for 0.1\n  rest 0.25\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.setlist = []string{"one.rounds", "two.rounds", "night"}
+	a.goLive(0)
+	goes("the first set", func() bool { return a.seq.Language() == "rounds" && a.seq.Running() && heard(a) == "lead" })
+	a.ed.Replace(a.ed.Text()+"\n", 0, 0)
+	a.edited()
+	text, run := a.ed.Text(), a.lastRunID
+	for what, mix := range map[string]func(){
+		"Alt+i":        func() { a.mixStep(1) },
+		"i on Perform": func() { a.gotoPage(pagePerform); a.ps.sel = 1; a.pageKey(key{kind: kRune, r: 'i'}) },
+	} {
+		a.say("", false)
+		mix()
+		if !a.statusErr || !strings.HasPrefix(a.status, "a rounds set can't be mixed in yet") {
+			t.Errorf("%s: it says %q", what, a.status)
+		}
+		if a.ed.Text() != text || a.lastRunID != run || a.live != 0 || !a.seq.Running() || heard(a) != "lead" || a.eng.HasOld() {
+			t.Errorf("%s: something was touched: %q plays, set %d is live", what, heard(a), a.live)
+		}
+	}
+	if a.mixIn(2); !strings.Contains(a.status, "two languages are not mixed") || heard(a) != "lead" {
+		t.Errorf("a Glicol set mixed in: %q", a.status)
+	}
+	if a.fadeOld(); !strings.Contains(a.status, "can't be mixed in yet") {
+		t.Errorf("Alt+o says %q", a.status)
+	}
+	if hint := a.hints(pagePerform); strings.Contains(hint, "mix in") {
+		t.Errorf("the page offers it: %q", hint)
+	}
+}
+
 // A new set is in the language last used, and so is the one susynth starts
 // with when it opens none; one whose module is gone is not.
 func TestANewSetIsInTheLanguageLastUsed(t *testing.T) {
@@ -294,6 +340,14 @@ func TestASetOfALanguageInAHelperIsPlayed(t *testing.T) {
 		open("canon.rounds")
 		a.eval(true)
 		goes("the set in the helper", func() bool { return a.seq.Language() == "rounds" && a.seq.Running() && heard(a) == "lead kick" })
+		if last := a.log[len(a.log)-1].Text; strings.Contains(last, "running lines") && strings.Contains(last, "next bar") {
+			t.Errorf("turn %d: it begins at once, and is said to begin otherwise: %q", turn, last)
+		}
+		if a.eval(true); turn == 0 {
+			goes("the same set again", func() bool {
+				return slices.ContainsFunc(a.log, func(l logLine) bool { return strings.HasSuffix(l.Text, " as rounds takes it") })
+			})
+		}
 		if a.eng.BPM() != 96 || a.statusErr {
 			t.Fatalf("turn %d: at %g: %s", turn, a.eng.BPM(), a.status)
 		}

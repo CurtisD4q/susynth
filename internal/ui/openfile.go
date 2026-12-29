@@ -53,7 +53,8 @@ func setTarget(s string, forOpen bool, ending string) (string, error) {
 }
 
 // readSetFile reads a set from anywhere, refusing what cannot be one: a
-// folder, a device, a file too big to be a set, or one that is not text.
+// folder, a device, a file too big to be a set, or one that is not text. The text
+// is as every command reads it (paths.SetText).
 func readSetFile(p string) (string, error) {
 	st, err := os.Stat(p)
 	switch {
@@ -73,7 +74,7 @@ func readSetFile(p string) (string, error) {
 	if !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
 		return "", fmt.Errorf("%s is not a text file", shortPath(p))
 	}
-	return string(b), nil
+	return paths.SetText(string(b)), nil
 }
 
 // shortPath writes a path with ~ for the home folder.

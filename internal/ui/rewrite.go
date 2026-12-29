@@ -20,7 +20,7 @@ func (a *App) rewriting() *songmodel.Rewrite {
 func (a *App) editsOf(set *songmodel.Set, edits []lang.Edit) (*songmodel.Rewrite, bool) {
 	r := set.Rewrite()
 	if err := r.Edit(edits); err != nil {
-		a.say(a.language().Describe().Name+" gave a change that does not fit the set: "+err.Error(), true)
+		a.say(a.language().Describe().Titled()+" gave a change that does not fit the set: "+err.Error(), true)
 		return nil, false
 	}
 	return r, true

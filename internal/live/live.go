@@ -51,7 +51,7 @@ type Note struct {
 	First  int  // ran: first and last line of the code
 	Last   int
 	RunID  int
-	When   string // ran: "bar" when the change waits for one
+	When   string // ran: OnBar when the change waits for one, OnOwn when it is the language's to say
 
 	absent string // the sample there is none of, where that is all that is wrong
 }
@@ -69,6 +69,9 @@ const (
 	// they mean OnNow.
 	OnBeat = "beat"
 	OnPass = "pass"
+
+	// OnOwn is when the set's language takes the change: one that gives its notes itself.
+	OnOwn = "own"
 )
 
 // Seq gives code to Glicol and its sound to the engine.
@@ -146,6 +149,11 @@ type Seq struct {
 	changer bool     // changeOver is at work
 	beside  *Seq     // and the language it has started, until that takes its place
 	stops   int      // counts Stop
+	// the runs that are not waited for (newest.go), under s.mu: the one that waits, whether any is at
+	// work, and which was the last to be
+	newest  *pendingRun
+	working bool
+	atWork  int
 	runs    sync.Mutex
 	// script ends the JavaScript of the set that was last run, or is being tried, where that is
 	// still at work: a run after it, or a Stop, does not wait for it. s.mu's
@@ -192,10 +200,11 @@ type Seq struct {
 }
 
 type pendingRun struct {
-	id   int
-	set  int // OfSet's
-	code string
-	in   language
+	id    int
+	set   int // OfSet's
+	code  string
+	in    language
+	stops int // how often it had been stopped as this was asked for (newest)
 }
 
 // in is the language of its sets, with the engine that plays them.
@@ -536,7 +545,8 @@ func (s *Seq) Status() string {
 func (s *Seq) Close() {
 	<-s.ready
 	s.mu.Lock()
-	s.next = nil // a language that is being started is let go by what starts it
+	s.next, s.newest = nil, nil // a language that is being started is let go by what starts it
+	s.stops++
 	s.mu.Unlock()
 	s.endScript()
 	s.endBeside()
@@ -606,6 +616,9 @@ func (s *Seq) noteAsIs(n Note) {
 
 // keepNote is noteAsIs with mu held.
 func (s *Seq) keepNote(n Note) {
+	if s.overtaken(n) {
+		return
+	}
 	s.notes = append(s.notes, n)
 	if len(s.notes) > 200 {
 		s.notes = s.notes[len(s.notes)-200:]
@@ -673,7 +686,14 @@ func (s *Seq) tick() {
 	}
 	if n := s.Eng.TakeSFZMissed(); n > 0 && !s.sfzSaid {
 		s.sfzSaid = true
-		s.note(Note{Kind: "log", Text: "SFZ: each sample is read the first time its note is played, so a note's first playing may be missed"})
+		text := "each sample is read the first time it is played, so its first playing may be missed"
+		s.mu.Lock()
+		code := s.lastUserCode
+		s.mu.Unlock()
+		if slices.ContainsFunc(s.in().songOf(code).Plugs, func(u songmodel.PlugUse) bool { return u.SFZ }) {
+			text = "SFZ: each sample is read the first time its note is played, so a note's first playing may be missed"
+		}
+		s.note(Note{Kind: "log", Text: text})
 	}
 	if why, n := s.feed.takeSendErr(); n > 0 {
 		if n > 1 {
@@ -747,7 +767,7 @@ func (s *Seq) runIn(in language, code string) int {
 	s.mu.Lock()
 	s.runID++
 	id, set := s.runID, s.set
-	s.next = nil // this is the set that is to play
+	s.next, s.newest = nil, nil // this is the set that is to play
 	s.mu.Unlock()
 	s.endBeside()
 	if err := s.Err(); err != nil && in.name == s.in().name {
@@ -755,7 +775,7 @@ func (s *Seq) runIn(in language, code string) int {
 		return id
 	} else if err == nil && !s.IsReady() {
 		s.mu.Lock()
-		s.pending = &pendingRun{id, set, code, in}
+		s.pending = &pendingRun{id: id, set: set, code: code, in: in}
 		s.mu.Unlock()
 		return id
 	}
@@ -765,7 +785,9 @@ func (s *Seq) runIn(in language, code string) int {
 	if over { // it only rings on: run now, it begins again
 		s.halt(false)
 	}
-	s.runNow(in, id, set, code)
+	if !s.inTheBack(in, id, set, code) {
+		s.runNow(in, id, set, code)
+	}
 	return id
 }
 
@@ -877,11 +899,18 @@ func (in language) refusal(code string, err error) Note {
 	return n
 }
 
-func (s *Seq) run(id, set int, code string) {
-	x := s.in().scripted(context.Background(), code) // it has been run before
+// runAgain runs the set that plays again, for a recording that has come: nothing is said of its lines.
+func (s *Seq) runAgain() {
 	s.runs.Lock()
 	defer s.runs.Unlock()
-	s.runHeld(id, set, x)
+	s.mu.Lock()
+	id, set, code := s.lastRunID, s.lastSet, s.lastUserCode // no older than what plays, as runs is held
+	s.quiet = true
+	s.mu.Unlock()
+	s.runHeld(id, set, s.in().scripted(context.Background(), code)) // it has been run before
+	s.mu.Lock()
+	s.quiet = false
+	s.mu.Unlock()
 }
 
 // SetPatience says how long a run waits for a set's own JavaScript before it goes on without
@@ -1137,6 +1166,9 @@ func (s *Seq) runHeld(id, set int, x scripted) {
 	scored, played, voices := s.in().Prepare(runner.Asked{Set: code, Code: glCode, Section: section, Key: key, BPM: bpmNow, At: at, NextBar: nextBar, Before: before, Buses: buses},
 		func(code string) error { return s.try(set, code, samples, true) },
 		func(text string, warn bool) { s.note(Note{Kind: "log", Warn: warn, RunID: id, Text: text}) })
+	if x.stopped != nil && x.stopped() {
+		return
+	}
 	key = scored.Key()
 	if link == nil && (says || secBPM > 0 || own) && bpmNow != s.Eng.BPM() {
 		s.Eng.SetBPM(bpmNow)
@@ -1249,6 +1281,11 @@ func (s *Seq) runHeld(id, set int, x scripted) {
 		}
 	}
 	if !quiet {
+		if was && runner.GivesNotes(s.in().Runner) {
+			if waits = OnOwn; other { // it begins, and changes nothing
+				waits = ""
+			}
+		}
 		s.note(Note{Kind: "ran", First: 1, Last: lineBack(back, last), RunID: id, When: waits})
 	}
 }
@@ -1381,7 +1418,7 @@ func (s *Seq) start() {
 // started to take its place is not waited for any more.
 func (s *Seq) Stop(hush bool) {
 	s.mu.Lock()
-	s.next = nil
+	s.next, s.newest = nil, nil
 	s.stops++
 	s.mu.Unlock()
 	s.endScript()
@@ -1509,7 +1546,19 @@ func (s *Seq) checked(code string, all bool) (notes []Note, taken bool) {
 	}
 	s.triedSaid() // of what was tried before
 	if err := s.try(set, glCode, samples, true); err != nil {
-		return append(out, s.in().refusal(glCode, err)), false
+		no := s.in().refusal(glCode, err)
+		if all && no.Line > 0 && !strings.HasSuffix(no.Text, " more)") { // a language may say one as it is run, and all as it reads
+			more := 0
+			for _, m := range s.in().Reader().Read(code).Mistakes {
+				if !m.Warning && m.Line != no.Line {
+					more++
+				}
+			}
+			if more > 0 {
+				no.Text += fmt.Sprintf(" (and %d more)", more)
+			}
+		}
+		return append(out, no), false
 	}
 	if !all {
 		return out, true
@@ -1748,6 +1797,11 @@ func renderNotes(s *Seq, code string, seconds float64, write func([]float32) err
 		}
 		return nil
 	}, write)
+	if err == nil { // it failed in the very last of it
+		if ferr := s.feed.takeErr(); ferr != nil {
+			err = fmt.Errorf("%s itself failed: %s", s.in().title(), firstLine(ferr.Error()))
+		}
+	}
 	if n := s.feed.takeSilenced(); n > 0 {
 		notes = append(notes, Note{Kind: "log", Warn: true, Text: fmt.Sprintf("%s gave %d samples that were not numbers; they were played as silence", s.in().title(), n)})
 	}
@@ -1854,6 +1908,14 @@ func (s *Seq) letPlugsGo(code string, host plugin.Host) {
 // ownTone is the tone a part of a language that gives notes plays, where
 // its set names no instrument for it: the words after "tone" in a plays line.
 const ownTone = "triangle decay 900"
+
+// everyKey are the MIDI notes, for the tone to be made ready at all of them.
+var everyKey = func() (keys []int) {
+	for k := range 128 {
+		keys = append(keys, k)
+	}
+	return keys
+}()
 
 // usePlugs gives the engine the plug-ins the code's comments name
 // (glicol.Plugs), and starts loading them. A comment that names a chain
@@ -2010,6 +2072,9 @@ func (s *Seq) usePlugs(code string) {
 			if cp.SFZ == nil && cp.Instrument == "" && !own {
 				if z, err := synth.ToneSFZ(ownTone); err == nil {
 					cp.SFZ, cp.Tone = z, true
+					// the first note may come with the next block, and which notes there are nobody
+					// knows before: all of them are made here. It takes some 40 ms, once
+					z.Warm(everyKey)
 				}
 			}
 			cp.Drums = true
@@ -2244,6 +2309,9 @@ var sfzNextID atomic.Int64
 // (glicol.MixOut) when the new one is taken in. With nothing playing, it is
 // Run.
 func (s *Seq) MixIn(code string) (int, error) {
+	if s.Running() && !s.Mixes() {
+		return 0, errors.New("a " + s.in().title() + " set can't be mixed in yet")
+	}
 	s.mu.Lock()
 	running := s.running
 	old := s.lastCode
@@ -2260,6 +2328,10 @@ func (s *Seq) MixIn(code string) (int, error) {
 	s.Eng.MuteNewTracks(true)
 	return s.Run(code, 0), nil
 }
+
+// Mixes reports whether a set of the language there is can be mixed into another (MixIn). One that gives its
+// notes ahead of time has one copy of itself to play, and so one set.
+func (s *Seq) Mixes() bool { return !runner.GivesNotes(s.in().Runner) }
 
 // ownCode is the set the person ran, of the code that plays: while a set is
 // mixed in, that is it with the old one after it.

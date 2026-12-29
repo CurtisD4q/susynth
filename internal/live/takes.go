@@ -269,16 +269,12 @@ func (s *Seq) takeRecordings() {
 		st.ver++
 		st.data = &sample{name: name + "__r" + strconv.Itoa(st.ver), left: r.Left, right: r.Right, rate: engine.SampleRate}
 	}
-	code, id, set, running := s.lastUserCode, s.lastRunID, s.lastSet, s.running
-	s.quiet = true
+	run := s.running && s.lastUserCode != ""
 	s.mu.Unlock()
-	if running && code != "" {
-		s.run(id, set, code)
+	if run {
+		s.runAgain()
 		s.note(Note{Kind: "log", Text: "recorded: the new take plays"})
 	}
-	s.mu.Lock()
-	s.quiet = false
-	s.mu.Unlock()
 }
 
 // asSample is sm for the synth package to work on.

@@ -241,7 +241,7 @@ cd ..
 ```
 
 `~/.local/bin` has to be on your PATH for `susynth` to be found. After `make install` the
-cloned folder can be deleted; the example sets this page plays (`examples/`) are in it, so keep
+cloned folder can be deleted; there are two more sets in it (`examples/`), so keep
 them if you want them. Then [add the Glicol module](#add-the-modules): what is built has no
 language in it.
 
@@ -255,8 +255,8 @@ language in it.
 
 A set that asks for an effect is not played at all until the Sonic Pi module is there: it would
 not sound as it was written. A set that has the line `// effects: optional` is played without
-them, and says which. The starter set the editor opens with, the five template songs,
-`examples/first.glicol` and `examples/glass_circuit.glicol` need only the Glicol module. A song
+them, and says which. The starter set the editor opens with and the five template songs need
+only the Glicol module, and so do the two sets in the source's `examples/`. A song
 made [from a plan](#from-a-plan) (`susynth compose` and `part`) needs both to sound as the plan
 says: words such as `drive`, `high cut` and `reverb` are effects. With the Glicol module alone it
 is made all the same, with that line in it, and says what it goes without. Add the Sonic Pi
@@ -322,8 +322,14 @@ module is missing, and name the module to add.
 ### Quick start
 
 With [the Glicol module added](#add-the-modules). A set that uses an effect needs the Sonic Pi
-module as well. `set.glicol` here stands for a set of yours. To have one to try these on, copy an
-example out of the source you cloned: `cp susynth/examples/first.glicol set.glicol`.
+module as well. `set.glicol` here stands for a set of yours. To have one to try these on:
+
+1. Run `susynth set.glicol`. There is no such file yet, so the editor opens with a starter set in it.
+2. Press `^S`, and `Enter` to save it as `set.glicol`, in the folder you are in.
+3. Press `^Q` to be back at the shell.
+
+Starting the editor also puts five template songs, such as `template-house.glicol`, into your sets folder,
+`~/.local/share/susynth/sets`.
 
 ```
 susynth                                  # open the live editor
@@ -333,7 +339,7 @@ susynth render -seconds 30 set.glicol    # render a WAV, no sound device needed
 susynth render -stems set.glicol         # ... and a WAV for each chain, lined up
 susynth midi -seconds 30 set.glicol      # export a Standard MIDI File
 susynth check set.glicol                 # say every mistake in it, with its line
-susynth check songs/                      # ... for every set in a folder, and how many play
+susynth check ~/.local/share/susynth/sets   # ... for every set in a folder, and how many play
 susynth samples                          # your sample banks, and the Sonic Pi module's samples, for .rb sets
 susynth guide                            # how to make a song from a shell, start to finish
 susynth balance -w set.glicol            # each chain to the level of its job (kick, bass, pad...)
@@ -1240,6 +1246,9 @@ next set in the list. It comes in on the next bar.
 3. Lower or filter the old chains as you like, or press `Alt+o` to fade the whole old set out
    over 2 bars. It stops when the fade ends.
 
+A Sonic Pi set can't be mixed in yet, nor another set into one: susynth says so, and what plays goes on.
+`Alt+n` starts it in place of what plays.
+
 ![night-swim mixed in beside harbour-lights: the old set's tracks are marked as such, and the new drums and clap have been brought in while its pad and bass wait, muted](screenshots/mixin.png)
 
 ## Play a Sonic Pi set
@@ -1272,7 +1281,7 @@ end
 * `live_loop :drums do … end` goes round for ever, and has a name. Each is a **track**, with its own fader, meter and steps. What plays outside a loop is the track `main`.
 * `play :e3` is a note: a name, or a number (`play 52`). `sample :bd_tek` is a recording. What follows, as `release: 0.2`, says how.
 * `sleep 1` waits a beat. Without one, everything in a loop sounds at once, and a loop with none at all is stopped.
-* `use_bpm 100` is the tempo. It is 120 if you do not say, as in Sonic Pi since 5.1. Before, it was 60: a set that was written for an older Sonic Pi and names no tempo wants `use_bpm 60` at its top, or it plays twice as fast.
+* `use_bpm 100` is the tempo. It is 120 if you do not say, as in Sonic Pi since 5.1. Before, it was 60: a set that was written for an older Sonic Pi and names no tempo wants `use_bpm 60` at its top, or it plays twice as fast. A line of susynth's own, `# bpm 100`, sets it too, where the code names none.
 
 [Sonic Pi's tutorial](https://sonic-pi.net/tutorial.html) teaches the language from the beginning, and what it teaches plays here but for what is named below. Some of the
 sounds it uses most, such as `:loop_amen` and `:bd_haus`, are among those that are left out: they are silent here. A sample of your own by that name plays instead.
@@ -1359,7 +1368,7 @@ plays an instrument goes by the comments' effects, and not by a `with_fx`.
   Sonic Pi's. [The module's page](https://github.com/CurtisD4q/susynth-sonicpi-module/blob/main/language/README.md#random-numbers) says how.
 * **Each loop has an effect of its own.** Two loops in one `with_fx` go through one each, since each is a track. It sounds the same but for the effects that go by loudness,
   such as `:distortion` and `:compressor`, and the set tells you of those.
-* **Not there yet:** `onset:` plays the whole sample, `stretch_mode:` is silent, and `live_audio` and `use_bpm :midi` do nothing. Each is said.
+* **Not there yet:** a section of a song has no tempo of its own in a `.rb` set (`# chorus tempo 140` does nothing), `onset:` plays the whole sample, `stretch_mode:` is silent, and `live_audio` and `use_bpm :midi` do nothing. Each is said.
 * **An option that is out of its range** (`pan: 2`) ends the loop in Sonic Pi. Here it plays on, and the set tells you, once.
 * **A set is shut in.** It has no files, no network and no programs, so `run_file` does not work. A sample by its path, as `sample "~/loops/break.wav"`, is
   the one named `break` in your samples folder; if there is none it is silent, and that is said.
@@ -1618,7 +1627,8 @@ and the sound goes by without it.
 that names a chain the set does not have) does not stop the music: the editor and `render` leave
 that line out and play the rest. `check` is there to find mistakes, so it says the line and ends
 with status 1. What it calls a warning or a note, such as `revrb` above, is said and the set is
-still `ok`.
+still `ok`. In a Sonic Pi set, or one in any other language that gives its notes itself, such a comment is
+a warning too: the set is `ok`.
 
 It also says when a comment nearly says something and so does nothing: a word misspelt or
 in capitals (`// bmp 120`, `// Section intro 4 bars: all`, `// pad send 0.3 to hall`: did
@@ -2860,7 +2870,7 @@ the oscillators, filters, effects and levels, with an example of each.
 | `Alt+w` | write the live moves at the end of the set, as `// move` comments |
 | `Alt+j` / `Alt+J` | a song's next / previous section when this one ends (`Alt+}` / `Alt+{`: at the next bar) |
 | `Alt+g` / `Alt+h` | go to a section by name / hold the section playing |
-| `Alt+i` / `Alt+o` | mix in the next set (it starts muted) / fade out the old set |
+| `Alt+i` / `Alt+o` | mix in the next set (it starts muted) / fade out the old set; not for Sonic Pi sets yet |
 | `Alt+n` / `Alt+p` | next / previous set in the set list |
 | `Alt+t` / `Alt+a` | next theme / next audio output |
 | `Alt+O` | give the mouse back to the terminal, for its own select and copy; again takes it back |
@@ -2939,6 +2949,8 @@ keys along the bottom. Every key, for every page, pane and pop-up, is on the Hel
 | Sets, recordings, samples, instruments, your presets, the library and the modules you added | `~/.local/share/susynth/` | `SUSYNTH_DATA` |
 | Settings, set list, learnt MIDI knobs | `~/.config/susynth/` (macOS: `~/Library/Application Support/susynth/`) | `SUSYNTH_CONFIG` |
 | Glicol's engine, compiled | `~/.cache/susynth/` (macOS: `~/Library/Caches/susynth/`) | `SUSYNTH_CACHE` |
+| Copies of work that was not saved, offered at the next start | `~/.local/state/susynth/recovery/` | `SUSYNTH_DATA`: in its `recovery` folder, where that is set |
+| The socket by which a `susynth view` window reaches the one that plays, while it runs | `$XDG_RUNTIME_DIR/susynth/`, or `/tmp/susynth-` and your user's number | `XDG_RUNTIME_DIR` |
 | A song's state: its mix, plug-in sounds, settings, view and undo history | beside the set: `song.glicol` has `song.state` | |
 
 The settings are in `config.json`, which can be edited by hand. Where it has a mistake, susynth
@@ -2971,7 +2983,8 @@ susynth's tests fetch that module at a commit written in `internal/modtest`.
 
 `susynth events set.glicol` says what the whole program does with a set, with no sound:
 every note with where it lights in the code, the chains as they change, a song's sections and
-what the log says, each on the sample it happens on (`-then other.glicol` runs a change
+what the log says, each on the sample it happens on, of 48,000 a second. A chain that a section leaves out is
+told of too, though it is not heard. It is 8 seconds of the set, or `-seconds 4`: what comes before they are over, and not a note that begins as they end (`-then other.glicol` runs a change
 halfway, as `Alt+Enter` would):
 
 ```

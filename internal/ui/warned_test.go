@@ -28,7 +28,7 @@ func TestACommentThatCannotBeDoneIsSaidWhenTheSetIsRun(t *testing.T) {
 			a.pollSeq()
 		}
 		a.pollSeq()
-		if !strings.HasPrefix(a.status, "line 1: // bpm 120x: a tempo is a number") || a.statusErr {
+		if !strings.HasPrefix(a.status, "line 1: a tempo is from 20 to 999: write // bpm 120") || a.statusErr {
 			t.Errorf("run %d: the message row has %q (an error: %v)", run+1, a.status, a.statusErr)
 		}
 		if !a.seq.Running() || len(a.errs) != 0 {

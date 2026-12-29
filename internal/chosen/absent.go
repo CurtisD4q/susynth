@@ -47,6 +47,8 @@ func NotHere(file string) error {
 		return Why()
 	case ext == "":
 		return fmt.Errorf("%s has no ending, which says what language a set is in: here that can be %s", base, strings.Join(ends, " "))
+	case modules.Had(modules.Dir(), ext) != "":
+		return fmt.Errorf("%s: no language here has %s sets: the %s module had them, and was taken away. There is %s", base, ext, modules.Had(modules.Dir(), ext), strings.Join(ends, " "))
 	case len(ends) == 1:
 		return fmt.Errorf("%s: no language here has %s sets: there is %s", base, ext, ends[0])
 	}
