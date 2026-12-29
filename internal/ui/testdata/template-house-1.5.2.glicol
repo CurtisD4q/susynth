@@ -1,0 +1,19 @@
+// Template: house. A kick on every beat, claps, off-beat hats, a bass
+// line and chord stabs. Run it with Alt+Enter, change a number, run again.
+// bpm 124
+
+// --- drums: Glicol's own samples. 60 plays one as recorded, _ is a rest ---
+kick: seq 60 60 60 60 >> sp \clubkick >> mul 0.6
+clap: seq _ 60 _ 60 >> sp \808clap >> mul 0.6
+hat: seq _60 _60 _60 _60 >> sp \808ch >> mul 0.5
+open: seq _ _ _ _60 >> sp \808oh >> mul 0.15
+
+// --- bass: 16 steps to the bar. Change the notes (36 is a low C) ---
+bass: seq 36 _ _ 36 _ _ 36 _ 39 _ _ 39 _ 34 _ 34 >> sawsynth 0.005 0.18 >> lpf 500.0 1.0 >> mul 1.1
+
+// --- chords: one chain a note, mixed and sent through a reverb.
+// speed 0.5 makes each seq last two bars: C minor, then A flat ---
+~c1: speed 0.5 >> seq _ 60 _ _60 _ 60 _ _60 _ 56 _ _56 _ 56 _ _56 >> squsynth 0.003 0.2
+~c2: speed 0.5 >> seq _ 63 _ _63 _ 63 _ _63 _ 60 _ _60 _ 60 _ _60 >> squsynth 0.003 0.2
+~c3: speed 0.5 >> seq _ 67 _ _67 _ 67 _ _67 _ 63 _ _63 _ 63 _ _63 >> squsynth 0.003 0.2
+stabs: mix ~c1 ~c2 ~c3 >> lpf 1800.0 1.0 >> mul 0.13 >> plate 0.3
