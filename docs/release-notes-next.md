@@ -38,7 +38,8 @@ beside it, as `template-house-2.glicol`, say.
   at the line. A file of your own by that name plays instead.
 - **MIDI and OSC:** a set's notes go to the MIDI output that you choose in Settings. OSC is off until you turn on *OSC from sets* there, since a
   set from someone else could send commands to other programs on your computer.
-- **`# bpm 90`** sets the tempo of a set whose code names none. Where the code names one, the code's is played.
+- **`# bpm 90`** sets the tempo of a set whose code names none. Where the code names one, the code's is played. After a change of tempo as a set plays, its loops can stand between
+  susynth's bars; stop and run the set to have them together again.
 - **Not there yet:** `onset:`, `live_audio` and the rest of live input, a tempo of a section's own, and mixing one set into another (`Alt+i`). susynth says so where a
   set or you ask for them. Glicol sets have both of the last two.
 
@@ -60,6 +61,7 @@ What else differs from Sonic Pi is on [the language's page](https://github.com/C
   be read, is kept beside the new one, and that is said.
 - **A MIDI device that is not plugged in** when susynth starts stays chosen.
 - **A song's first beat** was cut off now and then when it was started from silence.
+- **A set saved on Windows**, or with characters nobody can see from a web page, is read by every command as the editor reads it.
 - **A terminal that is closed** ends held MIDI notes and keeps a recording whole.
 - **An effects helper that hangs** is started again.
 
