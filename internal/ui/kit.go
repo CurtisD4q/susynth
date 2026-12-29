@@ -340,6 +340,7 @@ func (a *App) poll(s *mint.Screen) bool {
 	a.pollKeyMenu()
 	a.pollSeq()
 	a.pollViews()
+	a.holdPlugs()
 	a.pollSound(time.Now())
 	a.pollSet(time.Now())
 	a.pollTap()

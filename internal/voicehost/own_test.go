@@ -1,7 +1,9 @@
 package voicehost
 
 import (
+	"cmp"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -19,10 +21,15 @@ type drawer struct {
 	level map[string]float32
 	reads []string
 	slow  chan struct{} // where there is one, each reading waits for it
+	far   string        // the names of those whose files take long to look at
+	long  int           // how many frames they have; 0: a second
 }
 
 func (d *drawer) Fits(name string) bool { return name != "huge" }
 func (d *drawer) Stamp(name string) (string, bool) {
+	if strings.Contains(d.far, name) {
+		time.Sleep(200 * time.Millisecond)
+	}
 	d.Lock()
 	defer d.Unlock()
 	v, ok := d.level[name]
@@ -40,7 +47,7 @@ func (d *drawer) Read(name string) (*voicehelp.Sound, error) {
 	if v < 0 {
 		return nil, errors.New("it is damaged")
 	}
-	return &voicehelp.Sound{Rate: rate, Left: slices.Repeat([]float32{v}, rate)}, nil
+	return &voicehelp.Sound{Rate: rate, Left: slices.Repeat([]float32{v}, cmp.Or(d.long, rate))}, nil
 }
 
 func (d *drawer) set(name string, level float32) {
@@ -93,7 +100,7 @@ func TestTheirOwnSamplesAreHandedOver(t *testing.T) {
 			t.Errorf("%s is at %v, and not %v", part, into[0][500], want)
 		}
 	}
-	if text := l.String(); strings.Count(text, "bad cannot be played: it is damaged") != 1 {
+	if text := l.String(); strings.Count(text, "the sample bad cannot be read, and is silent: it is damaged") != 1 {
 		t.Errorf("it says %q", text)
 	}
 	k.Own([]string{"thud", "bad"}) // run again: nothing is read twice
@@ -109,6 +116,21 @@ func TestTheirOwnSamplesAreHandedOver(t *testing.T) {
 	into := [][]float32{make([]float32, 960)}
 	if again.Render(0, 480, []string{"a"}, into, long); into[0][500] != 0.75 {
 		t.Errorf("after its file has changed it is at %v", into[0][500])
+	}
+	// a file that breaks, or goes, leaves what there was of it
+	for _, broken := range []func(){func() { d.set("thud", -1) }, func() { d.Lock(); delete(d.level, "thud"); d.Unlock() }} {
+		broken()
+		s := open(t, h)
+		s.(ahead.Keeper).Own([]string{"thud"})
+		s.(ahead.Keeper).Ready([]string{"thud"}, long)
+		s.Give([]lang.Event{strike("a", "thud", 0)}, 10)
+		if s.Render(0, 480, []string{"a"}, into, long); into[0][500] != 0.75 {
+			t.Errorf("after its file broke it is at %v", into[0][500])
+		}
+	}
+	if text := l.String(); !strings.Contains(text, "thud cannot be read now (it is damaged): what was read of it before plays on") ||
+		!strings.Contains(text, "thud cannot be read now (its file is gone)") || strings.Contains(text, "still being read") {
+		t.Errorf("it says %q", text)
 	}
 	again.(ahead.Keeper).Own(nil)
 	h.own.mu.Lock()
@@ -138,18 +160,18 @@ func TestTheirOwnSampleThatIsSlowToRead(t *testing.T) {
 	if took := time.Since(began); took > 200*time.Millisecond {
 		t.Errorf("to be given it takes %v", took)
 	}
-	peaks, _, longest := hear(s, 0, 70, "a")
+	peaks, _, longest := hear(s, 0, 130, "a")
 	if slices.Max(peaks) != 0 || longest > 50*time.Millisecond {
 		t.Errorf("before it is read it is at %v, and a block takes %v", slices.Max(peaks), longest)
 	}
-	if said := s.Said(); len(said) == 0 || !strings.Contains(said[0].Text, "not read yet") {
-		t.Errorf("it says %v", said)
+	if text := l.String(); strings.Count(text, "the sample thud is still being read, and is silent until it is") != 1 {
+		t.Errorf("it says %q", text)
 	}
 	close(d.slow)
-	if peaks, _, _ = hear(s, 70*480, 100, "a"); peaks[len(peaks)-1] < 0.5 {
+	if peaks, _, _ = hear(s, 130*480, 50, "a"); peaks[len(peaks)-1] < 0.5 {
 		t.Errorf("once it is read it is at %v", peaks[len(peaks)-1])
 	}
-	peaks, _, _ = hear(s, 170*480, 150, "a") // the helper ends meanwhile
+	peaks, _, _ = hear(s, 180*480, 150, "a") // the helper ends meanwhile
 	if peaks[len(peaks)-1] < 0.5 || !strings.Contains(l.String(), "started again") {
 		t.Errorf("after the helper ended it is at %v: %s", peaks[len(peaks)-1], l)
 	}
@@ -161,7 +183,7 @@ func TestThereIsAMostOfTheirSamples(t *testing.T) {
 	h, _ := ownHost(t, &drawer{level: map[string]float32{"thud": 0.5}})
 	open(t, h)
 	o, l := h.own, h.now()
-	o.ready(l, []string{"thud"})
+	o.ready(l, []string{"thud"}, true)
 	hold := func(name string, ago time.Duration) *one {
 		x := &one{size: voicehelp.MostSample, used: time.Now().Add(-ago)}
 		o.mu.Lock()
@@ -169,19 +191,87 @@ func TestThereIsAMostOfTheirSamples(t *testing.T) {
 		o.mu.Unlock()
 		return x
 	}
-	for _, b := range o.ready(l, []string{"thud"}) {
-		<-b
-	}
+	o.wait(l, []string{"thud"}, time.Now().Add(long))
 	for i, name := range []string{"a", "b", "c"} {
 		hold(name, time.Duration(3-i)*time.Hour)
 	}
-	if err := o.room(l, hold("new", 0), voicehelp.MostSample); err != nil || o.have["a"] != nil || o.have["b"] == nil {
+	if _, err := o.room(l, hold("new", 0), voicehelp.MostSample); err != nil || o.have["a"] != nil || o.have["b"] == nil {
 		t.Errorf("the one struck longest ago is not let go: %v", err)
 	}
 	for _, name := range []string{"b", "c"} {
 		hold(name, 0)
 	}
-	if err := o.room(l, hold("newer", 0), voicehelp.MostSample); err == nil {
+	if _, err := o.room(l, hold("newer", 0), voicehelp.MostSample); err == nil {
 		t.Error("room is made of what plays")
+	}
+}
+
+// Room is made for a new sample as a set is run, though every file is looked at then.
+func TestANewSampleTakesTheRoomOfOldOnes(t *testing.T) {
+	d := &drawer{level: map[string]float32{"a": 0.1, "b": 0.2, "c": 0.3, "d": 0.4, "e": 0.5}, long: 61 << 20 / 4, far: "abcd"}
+	h, l := ownHost(t, d)
+	k := open(t, h).(ahead.Keeper)
+	all, old := []string{"a", "b", "c", "d", "e"}, []string{"a", "b", "c", "d"}
+	for n := range 5 {
+		k.Own(all)
+		k.Ready(old, long)
+		h.own.mu.Lock()
+		for _, x := range h.own.have { // half a minute and more goes by
+			x.used = x.used.Add(-played - time.Second)
+		}
+		h.own.mu.Unlock()
+		k.Own(all)
+		k.Ready([]string{"e"}, long)
+		h.own.mu.Lock()
+		x := h.own.have["e"]
+		there := x != nil && x.size > 0
+		delete(h.own.have, "e")
+		h.now().LetGo("e")
+		h.own.mu.Unlock()
+		if !there {
+			t.Fatalf("run %d: there is room to make, and it is not made: %s", n, l)
+		}
+	}
+	// where all of them play there is none, and that is said once in a run
+	k.Own(all)
+	k.Ready(all, long)
+	k.Ready(all, long)
+	if text := l.String(); strings.Count(text, "take all the room there is for them, 256 MB") != 1 {
+		t.Errorf("it says %q", text)
+	}
+}
+
+// Past the most there may be, the number is the reason, in one line for all.
+func TestMoreSamplesThanThereMayBe(t *testing.T) {
+	d := &drawer{level: map[string]float32{}, long: 10}
+	var all []string
+	for i := range voicehelp.MostSamples + 20 {
+		all = append(all, fmt.Sprintf("s%d", i))
+		d.level[all[i]] = 0.5
+	}
+	h, l := ownHost(t, d)
+	k := open(t, h).(ahead.Keeper)
+	k.Own(all)
+	k.Ready(all, 10*long)
+	if text := l.String(); strings.Count(text, "1024 samples play now, and there can be no more at once") != 1 || strings.Contains(text, "MB") {
+		t.Errorf("it says %q", text)
+	}
+}
+
+// A helper that says nothing of a sample it is handed is ended, and holds up no other for good.
+func TestAHelperThatTakesNoSample(t *testing.T) {
+	l := &logs{}
+	h := New(Config{Name: "the test module's voices", Program: func() (string, error) { return liar, nil }, Log: l.log, Samples: &drawer{level: map[string]float32{"a": 1, "b": 1}}})
+	t.Cleanup(h.Close)
+	h.own.takes = 100 * time.Millisecond
+	k := open(t, h).(ahead.Keeper)
+	k.Own([]string{"a", "b"})
+	began := time.Now()
+	k.Ready([]string{"a", "b"}, long)
+	took := time.Since(began)
+	for end := time.Now().Add(long); time.Now().Before(end) && !strings.Contains(l.String(), "100ms"); time.Sleep(10 * time.Millisecond) {
+	}
+	if took > long/2 || !strings.Contains(l.String(), "they did not take a sample in 100ms") {
+		t.Errorf("after %v it says %q", took, l)
 	}
 }

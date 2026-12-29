@@ -132,7 +132,8 @@ them. On Linux *PATH* is susynth's own open file, sealed: nobody can write to it
 - One is no more than 64 MB, and those a helper has are no more than 256 MB and 1,024 together. susynth lets go
   (`unsample`) of those struck longest ago. One that is too long stays susynth's to play.
 - They come as a set that names them is run, or as the first note strikes one. **A note may come before its sample**, which
-  takes a moment to read: it is silent, `wrong` says so, and the next are heard. Who makes a file waits.
+  takes a moment to read: it is silent, and the next are heard. The helper says nothing of it: susynth does, which knows why. Who makes a
+  file waits.
 - A file that has changed is handed over again when a set is run. A note that sounds goes on with what it had.
 - A helper that is started again is handed those that are struck, anew.
 

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"math"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -94,7 +93,7 @@ func TestASampleIsHandedOver(t *testing.T) {
 	if at, _ := edges(got[2]); len(at) != 0 {
 		t.Errorf("one that is not there sounds at %v", at)
 	}
-	if wrong, _ := p.Said(); len(wrong) != 1 || wrong[0].Line != 7 || !strings.Contains(wrong[0].Text, "nosuch is not read yet") {
+	if wrong, _ := p.Said(); len(wrong) != 0 { // who reads it knows why it is not there
 		t.Errorf("it says %v", wrong)
 	}
 	l.LetGo("thud")
