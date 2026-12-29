@@ -47,10 +47,10 @@ const (
 // interface 1 first, none of them is ever changed. Until then WRITE_INTERFACE=1 builds them
 // anew.
 var sums = map[string]string{
-	"reader.wasm.gz":        "6c25c994a17d19af7fce94cd4602392f505dfad608ddc6ae60a272009709682b",
-	"helper-linux-amd64.gz": "df5e1b64758bb6ed65ec2d6f050abe6f959557f1a43f238405ebd65a196e7cdc",
-	"reader-gave.txt":       "6f61b633ab08057b3110fa5d485c42a2e00213ebb056ad9714a9f571c5ee232a",
-	"helper-gave.txt":       "c68d2f416f8595cad21fb7c4e2b8f3131dbcbd42a64915d28ef329f991e0d128",
+	"reader.wasm.gz":        "e948f41743d5d9e80c589b42479851c74b880162b51aa539a0cf8d173ba44643",
+	"helper-linux-amd64.gz": "b5c0ccf0eee4998261db65c08e02516ffddd69be763ea9b46a6e5c12b90f4b93",
+	"reader-gave.txt":       "b8b4ca1cff55520888cc51c66c68838f02a70f29badc27cb7361551e41349ff5",
+	"helper-gave.txt":       "38041fb76cbfcbcf917a7efe9262c8d766eaae57531f2fb4b83844ac176c398b",
 }
 
 var writing = os.Getenv("WRITE_INTERFACE") != ""
@@ -89,6 +89,12 @@ answer:
   hear go
   play it on organ level 0.7
   say you called
+out:
+  say midi 144 60 100
+  say osc /trigger/kick 1.5 loud
+  rest 0.5
+  say midi 128 60 0
+  rest 1.5
 odd:
   hit nothing
   play 60 on nobody
@@ -293,6 +299,9 @@ func sound(t *testing.T, m modules.Module, r *modhost.Reader, host *langhost.Hos
 			}
 			for _, n := range b.Notes {
 				fmt.Fprintf(&out, "note: %d %s line %d %s %s %.2f %.3f s level %.2f sounded %v\n", tenth*4800+at+n.Frame, n.Part, n.Line, n.Voice, n.Drum, n.Pitch, n.Length, n.Level, n.Sounded)
+			}
+			for _, x := range b.Sent {
+				line(&out, fmt.Sprintf("sent: %d", tenth*4800+at+x.Frame), x.Event)
 			}
 			for i, part := range b.Parts {
 				peak := peaks[part]

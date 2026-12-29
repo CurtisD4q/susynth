@@ -113,6 +113,8 @@ lead: seq 72 _75 79 _72 >> squsynth 0.005 0.15 >> mul 0.12 >> plate 0.2
   compiled to WebAssembly, then run by [wazero](https://github.com/tetratelabs/wazero), a
   pure-Go runtime. Glicol makes every sample of sound; nothing is translated.
 * **Sandboxed.** The engine has no network and no file system. It can only make sound.
+  A set in a language that has words for MIDI and OSC, as Sonic Pi has, asks susynth to send them, and
+  susynth sends them only [where you let it](#what-a-set-sends-itself).
 * **Quick to start.** The module's code is compiled for your computer once, as you add the
   module, and kept. That takes a few seconds; after it the editor is on the screen in about a
   third of a second.
@@ -2387,6 +2389,23 @@ against Ableton's (their LinkHut example).
   Where the set has its own `// midi` line for a pad, a fader or the keys, that line is the
   one changed, since it would win. A set that is not saved has no sound file: the device
   then writes `// midi` lines into the set, and MIDI learn keeps the knob in the settings.
+
+### What a set sends itself
+
+A Sonic Pi set can send MIDI (`midi :e3`, `midi_cc 7, 100`) and OSC (`osc "/trigger/kick", 1`). The set
+says what and when, and susynth sends it as what sounds at that moment is heard. A set may be somebody
+else's, so you say where it goes:
+
+* **MIDI** goes to the *MIDI output* in Settings, whatever port the set names. With none chosen, the
+  log says so. From a set's first MIDI message on, its other notes (`play`) are not sent to that output as
+  well, and susynth sends no clock of its own once the set sends one. System exclusive messages (sysex) are
+  not sent, as they can change what an instrument has stored.
+* **OSC** goes to programs on this computer. *OSC from sets* in Settings takes one more address, as a
+  number (`192.168.1.20`); names are not looked up. It never goes to the port that susynth takes
+  OSC in on, or to Link's.
+* No more than 1,000 messages of each kind go in a second. What is left out, and why, is in the log with its line.
+* A stop, `^G` or another set ends the MIDI notes that the set began.
+* `render`, `export` and `midi` send nothing, and say so.
 
 ### Live audio input
 

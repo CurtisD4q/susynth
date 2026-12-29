@@ -1,17 +1,20 @@
 of itself: {"name":"rounds","kind":"notes","version":"1","versions":null,"extensions":[".rounds"],"comment_mark":"#","part_word":"round","title":"","notes_word":"","groups":null,"min_tempo":30,"max_tempo":300,"words":[{"text":"play","group":"notes","about":"play 60 for 0.5 level 0.8: a note"},{"text":"pick","group":"notes","about":"pick 60 64 67: one of these, by chance"},{"text":"hit","group":"notes","about":"hit bd: a sample"},{"text":"rest","group":"time","about":"rest 1: wait a beat"},{"text":"hear","group":"time","about":"hear go: wait until go comes in"},{"text":"say","group":"time","about":"say hello: write a line"},{"text":"through","group":"sound","about":"through tremble depth 0.5: an effect, from here on"},{"text":"dry","group":"sound","about":"dry: no effect, from here on"},{"text":"turn","group":"sound","about":"turn level 0.2 level_slide 1: change the last note (turn it all: the effect)"},{"text":"tempo","group":"time","about":"tempo 96: beats a minute"}],"cannot":["make sound of its own: its notes play the program's voices"]}
-reads: {"parts":[{"name":"lead","first":4,"last":11,"heard":true},{"name":"kick","first":12,"last":14,"heard":true},{"name":"mine","first":15,"last":17,"heard":true},{"name":"wet","first":18,"last":29,"heard":true},{"name":"answer","first":30,"last":33,"heard":true},{"name":"odd","first":34,"last":37,"heard":true}],"comments":[{"line":1,"text":"all of it"}],"tempo":120,"samples":["thud","mine","nothing"],"input":false,"mistakes":null}
+reads: {"parts":[{"name":"lead","first":4,"last":11,"heard":true},{"name":"kick","first":12,"last":14,"heard":true},{"name":"mine","first":15,"last":17,"heard":true},{"name":"wet","first":18,"last":29,"heard":true},{"name":"answer","first":30,"last":33,"heard":true},{"name":"out","first":34,"last":39,"heard":true},{"name":"odd","first":40,"last":43,"heard":true}],"comments":[{"line":1,"text":"all of it"}],"tempo":120,"samples":["thud","mine","nothing"],"input":false,"mistakes":null}
 reads wrong: {"parts":[{"name":"lead","first":2,"last":4,"heard":true}],"comments":null,"tempo":0,"samples":null,"input":false,"mistakes":[{"line":1,"from":0,"to":0,"text":"tempo is a number from 30 to 300","warning":false},{"line":4,"from":0,"to":0,"text":"rest is a number of beats, from 0.0001 to 1000","warning":false}]}
-run: [{"line":35,"from":0,"to":0,"text":"there is no sample called nothing","warning":true},{"line":36,"from":0,"to":0,"text":"there is no voice called nobody","warning":true}]
+run: [{"line":41,"from":0,"to":0,"text":"there is no sample called nothing","warning":true},{"line":42,"from":0,"to":0,"text":"there is no voice called nobody","warning":true}]
 gives: {"at":0,"kind":"tempo","tempo":120}
 gives: {"at":0,"kind":"note","part":"lead","line":5,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"a"}],"id":1}
 gives: {"at":0,"kind":"note","part":"kick","line":13,"voice":"thud","drum":"thud","level":0.9}
 gives: {"at":0,"kind":"note","part":"mine","line":16,"voice":"mine","drum":"mine","level":0.5}
 gives: {"at":0,"kind":"effect","part":"wet","line":19,"voice":"tremble","options":[{"name":"depth","value":0.8},{"name":"rate","value":3}],"id":2}
 gives: {"at":0,"kind":"note","part":"wet","line":20,"voice":"organ","pitch":72,"length":0.5,"id":3,"into":2}
-gives: {"at":0,"kind":"note","part":"odd","line":35,"voice":"nothing","drum":"nothing"}
-gives: {"at":0,"kind":"note","part":"odd","line":36,"voice":"nobody","pitch":60}
+gives: {"at":0,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":0,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
+gives: {"at":0,"kind":"note","part":"odd","line":41,"voice":"nothing","drum":"nothing"}
+gives: {"at":0,"kind":"note","part":"odd","line":42,"voice":"nobody","pitch":60}
 gives: {"at":0.25,"kind":"note","part":"lead","line":7,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"o"}],"id":4}
 gives: {"at":0.25,"kind":"change","part":"wet","line":22,"options":[{"name":"depth","value":0.2}],"id":2}
+gives: {"at":0.25,"kind":"midi","part":"out","line":38,"port":"a synth","bytes":[128,60,0]}
 gives: {"at":0.5,"kind":"note","part":"lead","line":9,"voice":"bell","pitch":64,"level":0.6,"length":0.5,"options":[{"name":"pan","value":-0.5}],"id":5}
 gives: {"at":0.5,"kind":"change","part":"lead","line":10,"options":[{"name":"level","value":0.1},{"name":"level_slide","value":0.4}],"id":5}
 gives: {"at":0.5,"kind":"note","part":"kick","line":13,"voice":"thud","drum":"thud","level":0.9}
@@ -23,9 +26,12 @@ gives: {"at":1,"kind":"note","part":"lead","line":5,"voice":"organ","pitch":60,"
 gives: {"at":1,"kind":"note","part":"kick","line":13,"voice":"thud","drum":"thud","level":0.9}
 gives: {"at":1,"kind":"note","part":"mine","line":16,"voice":"mine","drum":"mine","level":0.5}
 gives: {"at":1,"kind":"change","part":"wet","line":27,"options":[{"name":"kill","value":1}],"id":6}
+gives: {"at":1,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":1,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
 gives: {"at":1.2,"kind":"note","part":"answer","line":32,"voice":"organ","pitch":72,"level":0.7}
 gives: {"at":1.2,"kind":"said","part":"answer","line":33,"text":"you called"}
 gives: {"at":1.25,"kind":"note","part":"lead","line":7,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"o"}],"id":9}
+gives: {"at":1.25,"kind":"midi","part":"out","line":38,"port":"a synth","bytes":[128,60,0]}
 gives: {"at":1.5,"kind":"note","part":"lead","line":9,"voice":"bell","pitch":71,"level":0.6,"length":0.5,"options":[{"name":"pan","value":-0.5}],"id":10}
 gives: {"at":1.5,"kind":"change","part":"lead","line":10,"options":[{"name":"level","value":0.1},{"name":"level_slide","value":0.4}],"id":10}
 gives: {"at":1.5,"kind":"note","part":"kick","line":13,"voice":"thud","drum":"thud","level":0.9}
@@ -39,16 +45,19 @@ gives: {"at":2,"kind":"note","part":"mine","line":16,"voice":"mine","drum":"mine
 gives: {"at":2,"kind":"effect-end","part":"wet","line":24,"id":11}
 gives: {"at":2,"kind":"effect","part":"wet","line":24,"voice":"echo","options":[{"name":"time","value":0.2}],"id":14}
 gives: {"at":2,"kind":"note","part":"wet","line":25,"voice":"bell","pitch":48,"id":15,"into":14}
-gives: {"at":2,"kind":"note","part":"odd","line":35,"voice":"nothing","drum":"nothing"}
-gives: {"at":2,"kind":"note","part":"odd","line":36,"voice":"nobody","pitch":60}
+gives: {"at":2,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":2,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
+gives: {"at":2,"kind":"note","part":"odd","line":41,"voice":"nothing","drum":"nothing"}
+gives: {"at":2,"kind":"note","part":"odd","line":42,"voice":"nobody","pitch":60}
 gives: {"at":2.25,"kind":"note","part":"lead","line":7,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"o"}],"id":16}
+gives: {"at":2.25,"kind":"midi","part":"out","line":38,"port":"a synth","bytes":[128,60,0]}
 gives: {"at":2.5,"kind":"note","part":"lead","line":9,"voice":"bell","pitch":67,"level":0.6,"length":0.5,"options":[{"name":"pan","value":-0.5}],"id":17}
 gives: {"at":2.5,"kind":"change","part":"lead","line":10,"options":[{"name":"level","value":0.1},{"name":"level_slide","value":0.4}],"id":17}
 gives: {"at":2.5,"kind":"note","part":"kick","line":13,"voice":"thud","drum":"thud","level":0.9}
 gives: {"at":2.5,"kind":"change","part":"wet","line":27,"options":[{"name":"kill","value":1}],"id":14}
 given until 2.6
 run wrong: [{"line":1,"from":0,"to":0,"text":"tempo is a number from 30 to 300","warning":false},{"line":4,"from":0,"to":0,"text":"rest is a number of beats, from 0.0001 to 1000","warning":false}]
-run changed: [{"line":35,"from":0,"to":0,"text":"there is no sample called nothing","warning":true},{"line":36,"from":0,"to":0,"text":"there is no voice called nobody","warning":true}]
+run changed: [{"line":41,"from":0,"to":0,"text":"there is no sample called nothing","warning":true},{"line":42,"from":0,"to":0,"text":"there is no voice called nobody","warning":true}]
 gives: {"at":3,"kind":"tempo","tempo":90}
 gives: {"at":3,"kind":"note","part":"lead","line":5,"voice":"organ","pitch":60,"level":0.8,"length":0.3333333333333333,"options":[{"name":"vowel","value":0,"type":"text","text":"a"}],"id":18}
 gives: {"at":3,"kind":"note","part":"kick","line":13,"voice":"tick","drum":"tick"}
@@ -56,8 +65,11 @@ gives: {"at":3,"kind":"note","part":"mine","line":16,"voice":"mine","drum":"mine
 gives: {"at":3,"kind":"effect-end","part":"wet","line":29,"id":14}
 gives: {"at":3,"kind":"effect","part":"wet","line":19,"voice":"tremble","options":[{"name":"depth","value":0.8},{"name":"rate","value":3}],"id":19}
 gives: {"at":3,"kind":"note","part":"wet","line":20,"voice":"organ","pitch":72,"length":0.6666666666666666,"id":20,"into":19}
+gives: {"at":3,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":3,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
 gives: {"at":3.3333333333333335,"kind":"note","part":"lead","line":7,"voice":"organ","pitch":60,"level":0.8,"length":0.3333333333333333,"options":[{"name":"vowel","value":0,"type":"text","text":"o"}],"id":21}
 gives: {"at":3.3333333333333335,"kind":"change","part":"wet","line":22,"options":[{"name":"depth","value":0.2}],"id":19}
+gives: {"at":3.3333333333333335,"kind":"midi","part":"out","line":38,"port":"a synth","bytes":[128,60,0]}
 gives: {"at":3.6666666666666665,"kind":"note","part":"kick","line":13,"voice":"tick","drum":"tick"}
 gives: {"at":3.666666666666667,"kind":"note","part":"lead","line":9,"voice":"bell","pitch":64,"level":0.6,"length":0.6666666666666666,"options":[{"name":"pan","value":-0.5}],"id":22}
 gives: {"at":3.666666666666667,"kind":"change","part":"lead","line":10,"options":[{"name":"level","value":0.1},{"name":"level_slide","value":0.4}],"id":22}
@@ -65,11 +77,14 @@ gives: {"at":3.666666666666667,"kind":"effect-end","part":"wet","line":24,"id":1
 gives: {"at":3.666666666666667,"kind":"effect","part":"wet","line":24,"voice":"echo","options":[{"name":"time","value":0.2}],"id":23}
 gives: {"at":3.666666666666667,"kind":"note","part":"wet","line":25,"voice":"bell","pitch":48,"id":24,"into":23}
 given until 4
-gives: {"at":4,"kind":"note","part":"odd","line":35,"voice":"nothing","drum":"nothing"}
-gives: {"at":4,"kind":"note","part":"odd","line":36,"voice":"nobody","pitch":60}
+gives: {"at":4,"kind":"note","part":"odd","line":41,"voice":"nothing","drum":"nothing"}
+gives: {"at":4,"kind":"note","part":"odd","line":42,"voice":"nobody","pitch":60}
 gives: {"at":4.333333333333333,"kind":"note","part":"kick","line":13,"voice":"tick","drum":"tick"}
 gives: {"at":4.333333333333333,"kind":"note","part":"mine","line":16,"voice":"mine","drum":"mine","level":0.5}
 gives: {"at":4.333333333333334,"kind":"change","part":"wet","line":27,"options":[{"name":"kill","value":1}],"id":23}
+gives: {"at":4.333333333333334,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":4.333333333333334,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
+gives: {"at":4.666666666666667,"kind":"midi","part":"out","line":38,"port":"a synth","bytes":[128,60,0]}
 gives: {"at":5,"kind":"note","part":"kick","line":13,"voice":"tick","drum":"tick"}
 gives: {"at":5.000000000000001,"kind":"effect-end","part":"wet","line":29,"id":23}
 gives: {"at":5.000000000000001,"kind":"effect","part":"wet","line":19,"voice":"tremble","options":[{"name":"depth","value":0.8},{"name":"rate","value":3}],"id":25}
@@ -80,36 +95,43 @@ gives: {"at":5.666666666666667,"kind":"note","part":"kick","line":13,"voice":"ti
 gives: {"at":5.666666666666667,"kind":"effect-end","part":"wet","line":24,"id":25}
 gives: {"at":5.666666666666667,"kind":"effect","part":"wet","line":24,"voice":"echo","options":[{"name":"time","value":0.2}],"id":27}
 gives: {"at":5.666666666666667,"kind":"note","part":"wet","line":25,"voice":"bell","pitch":48,"id":28,"into":27}
+gives: {"at":5.666666666666667,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":5.666666666666667,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
 given until 6
-run afresh: [{"line":35,"from":0,"to":0,"text":"there is no sample called nothing","warning":true},{"line":36,"from":0,"to":0,"text":"there is no voice called nobody","warning":true}]
+run afresh: [{"line":41,"from":0,"to":0,"text":"there is no sample called nothing","warning":true},{"line":42,"from":0,"to":0,"text":"there is no voice called nobody","warning":true}]
 gives: {"at":6,"kind":"tempo","tempo":120}
 gives: {"at":6,"kind":"note","part":"lead","line":5,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"a"}],"id":1}
 gives: {"at":6,"kind":"note","part":"kick","line":13,"voice":"thud","drum":"thud","level":0.9}
 gives: {"at":6,"kind":"note","part":"mine","line":16,"voice":"mine","drum":"mine","level":0.5}
 gives: {"at":6,"kind":"effect","part":"wet","line":19,"voice":"tremble","options":[{"name":"depth","value":0.8},{"name":"rate","value":3}],"id":2}
 gives: {"at":6,"kind":"note","part":"wet","line":20,"voice":"organ","pitch":72,"length":0.5,"id":3,"into":2}
-gives: {"at":6,"kind":"note","part":"odd","line":35,"voice":"nothing","drum":"nothing"}
-gives: {"at":6,"kind":"note","part":"odd","line":36,"voice":"nobody","pitch":60}
+gives: {"at":6,"kind":"midi","part":"out","line":35,"port":"a synth","bytes":[144,60,100]}
+gives: {"at":6,"kind":"osc","part":"out","line":36,"text":"/trigger/kick","port":"127.0.0.1:9000","values":[{"number":1.5},{"text":"loud","type":"text"},{"number":3,"type":"int"},{"type":"true"}]}
+gives: {"at":6,"kind":"note","part":"odd","line":41,"voice":"nothing","drum":"nothing"}
+gives: {"at":6,"kind":"note","part":"odd","line":42,"voice":"nobody","pitch":60}
 gives: {"at":6.25,"kind":"note","part":"lead","line":7,"voice":"organ","pitch":60,"level":0.8,"length":0.25,"options":[{"name":"vowel","value":0,"type":"text","text":"o"}],"id":4}
 gives: {"at":6.25,"kind":"change","part":"wet","line":22,"options":[{"name":"depth","value":0.2}],"id":2}
+gives: {"at":6.25,"kind":"midi","part":"out","line":38,"port":"a synth","bytes":[128,60,0]}
 given until 6.5
 note: 0 lead line 5 organ  60.00 0.250 s level 0.80 sounded true
 note: 0 kick line 13 thud thud 0.00 0.000 s level 0.90 sounded true
 note: 0 mine line 16 mine mine 0.00 0.000 s level 0.50 sounded true
 note: 0 wet line 20 organ  72.00 0.500 s level 0.00 sounded true
-note: 0 odd line 35 nothing nothing 0.00 0.000 s level 0.00 sounded false
-note: 0 odd line 36 nobody  60.00 0.000 s level 0.00 sounded false
+note: 0 odd line 41 nothing nothing 0.00 0.000 s level 0.00 sounded false
+note: 0 odd line 42 nobody  60.00 0.000 s level 0.00 sounded false
 peak: 0.0 answer 0.0000 0.0000
 peak: 0.0 kick 0.6682 0.6682
 peak: 0.0 lead 0.1732 0.1732
 peak: 0.0 mine 0.2427 0.1214
 peak: 0.0 odd 0.0000 0.0000
+peak: 0.0 out 0.0000 0.0000
 peak: 0.0 wet 0.4329 0.4329
 peak: 0.1 answer 0.0000 0.0000
 peak: 0.1 kick 0.1262 0.1262
 peak: 0.1 lead 0.1732 0.1732
 peak: 0.1 mine 0.1207 0.0603
 peak: 0.1 odd 0.0000 0.0000
+peak: 0.1 out 0.0000 0.0000
 peak: 0.1 wet 0.2031 0.2031
 note: 12000 lead line 7 organ  60.00 0.250 s level 0.80 sounded true
 peak: 0.2 answer 0.0000 0.0000
@@ -117,18 +139,21 @@ peak: 0.2 kick 0.0238 0.0238
 peak: 0.2 lead 0.6928 0.6928
 peak: 0.2 mine 0.0000 0.0000
 peak: 0.2 odd 0.0000 0.0000
+peak: 0.2 out 0.0000 0.0000
 peak: 0.2 wet 0.4246 0.4246
 peak: 0.3 answer 0.0000 0.0000
 peak: 0.3 kick 0.0000 0.0000
 peak: 0.3 lead 0.6928 0.6928
 peak: 0.3 mine 0.0000 0.0000
 peak: 0.3 odd 0.0000 0.0000
+peak: 0.3 out 0.0000 0.0000
 peak: 0.3 wet 0.4330 0.4330
 peak: 0.4 answer 0.0000 0.0000
 peak: 0.4 kick 0.0000 0.0000
 peak: 0.4 lead 0.6928 0.6928
 peak: 0.4 mine 0.0000 0.0000
 peak: 0.4 odd 0.0000 0.0000
+peak: 0.4 out 0.0000 0.0000
 peak: 0.4 wet 0.4023 0.4023
 note: 24000 lead line 9 bell  64.00 0.500 s level 0.60 sounded true
 note: 24000 kick line 13 thud thud 0.00 0.000 s level 0.90 sounded true
@@ -138,30 +163,35 @@ peak: 0.5 kick 0.6682 0.6682
 peak: 0.5 lead 0.8803 0.6875
 peak: 0.5 mine 0.0000 0.0000
 peak: 0.5 odd 0.0000 0.0000
+peak: 0.5 out 0.0000 0.0000
 peak: 0.5 wet 0.6871 0.6871
 peak: 0.6 answer 0.0000 0.0000
 peak: 0.6 kick 0.1262 0.1262
 peak: 0.6 lead 0.1888 0.0944
 peak: 0.6 mine 0.0000 0.0000
 peak: 0.6 odd 0.0000 0.0000
+peak: 0.6 out 0.0000 0.0000
 peak: 0.6 wet 0.2298 0.2298
 peak: 0.7 answer 0.0000 0.0000
 peak: 0.7 kick 0.0238 0.0238
 peak: 0.7 lead 0.0863 0.0432
 peak: 0.7 mine 0.0000 0.0000
 peak: 0.7 odd 0.0000 0.0000
+peak: 0.7 out 0.0000 0.0000
 peak: 0.7 wet 0.3159 0.3159
 peak: 0.8 answer 0.0000 0.0000
 peak: 0.8 kick 0.0000 0.0000
 peak: 0.8 lead 0.1274 0.0637
 peak: 0.8 mine 0.0000 0.0000
 peak: 0.8 odd 0.0000 0.0000
+peak: 0.8 out 0.0000 0.0000
 peak: 0.8 wet 0.1149 0.1149
 peak: 0.9 answer 0.0000 0.0000
 peak: 0.9 kick 0.0000 0.0000
 peak: 0.9 lead 0.1263 0.0631
 peak: 0.9 mine 0.0000 0.0000
 peak: 0.9 odd 0.0000 0.0000
+peak: 0.9 out 0.0000 0.0000
 peak: 0.9 wet 0.1580 0.1580
 note: 48000 lead line 5 organ  60.00 0.250 s level 0.80 sounded true
 note: 48000 kick line 13 thud thud 0.00 0.000 s level 0.90 sounded true
@@ -171,12 +201,14 @@ peak: 1.0 kick 0.6682 0.6682
 peak: 1.0 lead 0.1852 0.1791
 peak: 1.0 mine 0.2427 0.1214
 peak: 1.0 odd 0.0000 0.0000
+peak: 1.0 out 0.0000 0.0000
 peak: 1.0 wet 0.0000 0.0000
 peak: 1.1 answer 0.0000 0.0000
 peak: 1.1 kick 0.1262 0.1262
 peak: 1.1 lead 0.1732 0.1732
 peak: 1.1 mine 0.1207 0.0603
 peak: 1.1 odd 0.0000 0.0000
+peak: 1.1 out 0.0000 0.0000
 peak: 1.1 wet 0.0000 0.0000
 note: 60000 lead line 7 organ  60.00 0.250 s level 0.80 sounded true
 peak: 1.2 answer 0.0000 0.0000
@@ -184,18 +216,21 @@ peak: 1.2 kick 0.0238 0.0238
 peak: 1.2 lead 0.6928 0.6928
 peak: 1.2 mine 0.0000 0.0000
 peak: 1.2 odd 0.0000 0.0000
+peak: 1.2 out 0.0000 0.0000
 peak: 1.2 wet 0.0000 0.0000
 peak: 1.3 answer 0.0000 0.0000
 peak: 1.3 kick 0.0000 0.0000
 peak: 1.3 lead 0.6928 0.6928
 peak: 1.3 mine 0.0000 0.0000
 peak: 1.3 odd 0.0000 0.0000
+peak: 1.3 out 0.0000 0.0000
 peak: 1.3 wet 0.0000 0.0000
 peak: 1.4 answer 0.0000 0.0000
 peak: 1.4 kick 0.0000 0.0000
 peak: 1.4 lead 0.6928 0.6928
 peak: 1.4 mine 0.0000 0.0000
 peak: 1.4 odd 0.0000 0.0000
+peak: 1.4 out 0.0000 0.0000
 peak: 1.4 wet 0.0000 0.0000
 note: 72000 lead line 9 bell  71.00 0.500 s level 0.60 sounded true
 note: 72000 kick line 13 thud thud 0.00 0.000 s level 0.90 sounded true
@@ -205,48 +240,55 @@ peak: 1.5 kick 0.6682 0.6682
 peak: 1.5 lead 1.1631 0.8699
 peak: 1.5 mine 0.0000 0.0000
 peak: 1.5 odd 0.0000 0.0000
+peak: 1.5 out 0.0000 0.0000
 peak: 1.5 wet 0.4329 0.4329
 peak: 1.6 answer 0.0000 0.0000
 peak: 1.6 kick 0.1262 0.1262
 peak: 1.6 lead 0.1892 0.0946
 peak: 1.6 mine 0.0000 0.0000
 peak: 1.6 odd 0.0000 0.0000
+peak: 1.6 out 0.0000 0.0000
 peak: 1.6 wet 0.2031 0.2031
 peak: 1.7 answer 0.0000 0.0000
 peak: 1.7 kick 0.0238 0.0238
 peak: 1.7 lead 0.0861 0.0430
 peak: 1.7 mine 0.0000 0.0000
 peak: 1.7 odd 0.0000 0.0000
+peak: 1.7 out 0.0000 0.0000
 peak: 1.7 wet 0.4246 0.4246
 peak: 1.8 answer 0.0000 0.0000
 peak: 1.8 kick 0.0000 0.0000
 peak: 1.8 lead 0.1272 0.0636
 peak: 1.8 mine 0.0000 0.0000
 peak: 1.8 odd 0.0000 0.0000
+peak: 1.8 out 0.0000 0.0000
 peak: 1.8 wet 0.4330 0.4330
 peak: 1.9 answer 0.0000 0.0000
 peak: 1.9 kick 0.0000 0.0000
 peak: 1.9 lead 0.1271 0.0635
 peak: 1.9 mine 0.0000 0.0000
 peak: 1.9 odd 0.0000 0.0000
+peak: 1.9 out 0.0000 0.0000
 peak: 1.9 wet 0.4023 0.4023
 note: 96000 lead line 5 organ  60.00 0.250 s level 0.80 sounded true
 note: 96000 kick line 13 thud thud 0.00 0.000 s level 0.90 sounded true
 note: 96000 mine line 16 mine mine 0.00 0.000 s level 0.50 sounded true
 note: 96000 wet line 25 bell  48.00 0.000 s level 0.00 sounded true
-note: 96000 odd line 35 nothing nothing 0.00 0.000 s level 0.00 sounded false
-note: 96000 odd line 36 nobody  60.00 0.000 s level 0.00 sounded false
+note: 96000 odd line 41 nothing nothing 0.00 0.000 s level 0.00 sounded false
+note: 96000 odd line 42 nobody  60.00 0.000 s level 0.00 sounded false
 peak: 2.0 answer 0.0000 0.0000
 peak: 2.0 kick 0.6682 0.6682
 peak: 2.0 lead 0.1839 0.1783
 peak: 2.0 mine 0.2427 0.1214
 peak: 2.0 odd 0.0000 0.0000
+peak: 2.0 out 0.0000 0.0000
 peak: 2.0 wet 0.6871 0.6871
 peak: 2.1 answer 0.0000 0.0000
 peak: 2.1 kick 0.1262 0.1262
 peak: 2.1 lead 0.1732 0.1732
 peak: 2.1 mine 0.1207 0.0603
 peak: 2.1 odd 0.0000 0.0000
+peak: 2.1 out 0.0000 0.0000
 peak: 2.1 wet 0.2298 0.2298
 note: 108000 lead line 7 organ  60.00 0.250 s level 0.80 sounded true
 peak: 2.2 answer 0.0000 0.0000
@@ -254,18 +296,21 @@ peak: 2.2 kick 0.0238 0.0238
 peak: 2.2 lead 0.6928 0.6928
 peak: 2.2 mine 0.0000 0.0000
 peak: 2.2 odd 0.0000 0.0000
+peak: 2.2 out 0.0000 0.0000
 peak: 2.2 wet 0.3159 0.3159
 peak: 2.3 answer 0.0000 0.0000
 peak: 2.3 kick 0.0000 0.0000
 peak: 2.3 lead 0.6928 0.6928
 peak: 2.3 mine 0.0000 0.0000
 peak: 2.3 odd 0.0000 0.0000
+peak: 2.3 out 0.0000 0.0000
 peak: 2.3 wet 0.1149 0.1149
 peak: 2.4 answer 0.0000 0.0000
 peak: 2.4 kick 0.0000 0.0000
 peak: 2.4 lead 0.6928 0.6928
 peak: 2.4 mine 0.0000 0.0000
 peak: 2.4 odd 0.0000 0.0000
+peak: 2.4 out 0.0000 0.0000
 peak: 2.4 wet 0.1580 0.1580
 note: 120000 lead line 9 bell  67.00 0.500 s level 0.60 sounded true
 note: 120000 kick line 13 thud thud 0.00 0.000 s level 0.90 sounded true
@@ -274,30 +319,35 @@ peak: 2.5 kick 0.6682 0.6682
 peak: 2.5 lead 1.0933 0.8234
 peak: 2.5 mine 0.0000 0.0000
 peak: 2.5 odd 0.0000 0.0000
+peak: 2.5 out 0.0000 0.0000
 peak: 2.5 wet 0.0000 0.0000
 peak: 2.6 answer 0.0000 0.0000
 peak: 2.6 kick 0.1262 0.1262
 peak: 2.6 lead 0.1909 0.0954
 peak: 2.6 mine 0.0000 0.0000
 peak: 2.6 odd 0.0000 0.0000
+peak: 2.6 out 0.0000 0.0000
 peak: 2.6 wet 0.0000 0.0000
 peak: 2.7 answer 0.0000 0.0000
 peak: 2.7 kick 0.0238 0.0238
 peak: 2.7 lead 0.0860 0.0430
 peak: 2.7 mine 0.0000 0.0000
 peak: 2.7 odd 0.0000 0.0000
+peak: 2.7 out 0.0000 0.0000
 peak: 2.7 wet 0.0000 0.0000
 peak: 2.8 answer 0.0000 0.0000
 peak: 2.8 kick 0.0000 0.0000
 peak: 2.8 lead 0.1274 0.0637
 peak: 2.8 mine 0.0000 0.0000
 peak: 2.8 odd 0.0000 0.0000
+peak: 2.8 out 0.0000 0.0000
 peak: 2.8 wet 0.0000 0.0000
 peak: 2.9 answer 0.0000 0.0000
 peak: 2.9 kick 0.0000 0.0000
 peak: 2.9 lead 0.1263 0.0632
 peak: 2.9 mine 0.0000 0.0000
 peak: 2.9 odd 0.0000 0.0000
+peak: 2.9 out 0.0000 0.0000
 peak: 2.9 wet 0.0000 0.0000
 note: 144000 lead line 5 organ  60.00 0.250 s level 0.80 sounded true
 note: 144000 kick line 13 thud thud 0.00 0.000 s level 0.90 sounded true
@@ -308,12 +358,14 @@ peak: 3.0 kick 0.6682 0.6682
 peak: 3.0 lead 0.2125 0.1929
 peak: 3.0 mine 0.2427 0.1214
 peak: 3.0 odd 0.0000 0.0000
+peak: 3.0 out 0.0000 0.0000
 peak: 3.0 wet 0.4329 0.4329
 peak: 3.1 answer 0.0000 0.0000
 peak: 3.1 kick 0.1262 0.1262
 peak: 3.1 lead 0.1732 0.1732
 peak: 3.1 mine 0.1207 0.0603
 peak: 3.1 odd 0.0000 0.0000
+peak: 3.1 out 0.0000 0.0000
 peak: 3.1 wet 0.2031 0.2031
 note: 156000 lead line 7 organ  60.00 0.250 s level 0.80 sounded true
 peak: 3.2 answer 0.0000 0.0000
@@ -321,18 +373,21 @@ peak: 3.2 kick 0.0238 0.0238
 peak: 3.2 lead 0.6928 0.6928
 peak: 3.2 mine 0.0000 0.0000
 peak: 3.2 odd 0.0000 0.0000
+peak: 3.2 out 0.0000 0.0000
 peak: 3.2 wet 0.4246 0.4246
 peak: 3.3 answer 0.0000 0.0000
 peak: 3.3 kick 0.0000 0.0000
 peak: 3.3 lead 0.6928 0.6928
 peak: 3.3 mine 0.0000 0.0000
 peak: 3.3 odd 0.0000 0.0000
+peak: 3.3 out 0.0000 0.0000
 peak: 3.3 wet 0.4330 0.4330
 peak: 3.4 answer 0.0000 0.0000
 peak: 3.4 kick 0.0000 0.0000
 peak: 3.4 lead 0.6928 0.6928
 peak: 3.4 mine 0.0000 0.0000
 peak: 3.4 odd 0.0000 0.0000
+peak: 3.4 out 0.0000 0.0000
 peak: 3.4 wet 0.4023 0.4023
 note: 168000 lead line 9 bell  64.00 0.500 s level 0.60 sounded true
 note: 168000 kick line 13 thud thud 0.00 0.000 s level 0.90 sounded true
@@ -342,47 +397,54 @@ peak: 3.5 kick 0.6682 0.6682
 peak: 3.5 lead 0.8803 0.6875
 peak: 3.5 mine 0.0000 0.0000
 peak: 3.5 odd 0.0000 0.0000
+peak: 3.5 out 0.0000 0.0000
 peak: 3.5 wet 0.6871 0.6871
 peak: 3.6 answer 0.0000 0.0000
 peak: 3.6 kick 0.1262 0.1262
 peak: 3.6 lead 0.1888 0.0944
 peak: 3.6 mine 0.0000 0.0000
 peak: 3.6 odd 0.0000 0.0000
+peak: 3.6 out 0.0000 0.0000
 peak: 3.6 wet 0.2298 0.2298
 peak: 3.7 answer 0.0000 0.0000
 peak: 3.7 kick 0.0238 0.0238
 peak: 3.7 lead 0.0863 0.0432
 peak: 3.7 mine 0.0000 0.0000
 peak: 3.7 odd 0.0000 0.0000
+peak: 3.7 out 0.0000 0.0000
 peak: 3.7 wet 0.3159 0.3159
 peak: 3.8 answer 0.0000 0.0000
 peak: 3.8 kick 0.0000 0.0000
 peak: 3.8 lead 0.1274 0.0637
 peak: 3.8 mine 0.0000 0.0000
 peak: 3.8 odd 0.0000 0.0000
+peak: 3.8 out 0.0000 0.0000
 peak: 3.8 wet 0.1149 0.1149
 peak: 3.9 answer 0.0000 0.0000
 peak: 3.9 kick 0.0000 0.0000
 peak: 3.9 lead 0.1263 0.0631
 peak: 3.9 mine 0.0000 0.0000
 peak: 3.9 odd 0.0000 0.0000
+peak: 3.9 out 0.0000 0.0000
 peak: 3.9 wet 0.1580 0.1580
 note: 192000 lead line 5 organ  60.00 0.250 s level 0.80 sounded true
 note: 192000 kick line 13 thud thud 0.00 0.000 s level 0.90 sounded true
 note: 192000 mine line 16 mine mine 0.00 0.000 s level 0.50 sounded true
-note: 192000 odd line 35 nothing nothing 0.00 0.000 s level 0.00 sounded false
-note: 192000 odd line 36 nobody  60.00 0.000 s level 0.00 sounded false
+note: 192000 odd line 41 nothing nothing 0.00 0.000 s level 0.00 sounded false
+note: 192000 odd line 42 nobody  60.00 0.000 s level 0.00 sounded false
 peak: 4.0 answer 0.0000 0.0000
 peak: 4.0 kick 0.6682 0.6682
 peak: 4.0 lead 0.1852 0.1791
 peak: 4.0 mine 0.2427 0.1214
 peak: 4.0 odd 0.0000 0.0000
+peak: 4.0 out 0.0000 0.0000
 peak: 4.0 wet 0.0000 0.0000
 peak: 4.1 answer 0.0000 0.0000
 peak: 4.1 kick 0.1262 0.1262
 peak: 4.1 lead 0.1732 0.1732
 peak: 4.1 mine 0.1207 0.0603
 peak: 4.1 odd 0.0000 0.0000
+peak: 4.1 out 0.0000 0.0000
 peak: 4.1 wet 0.0000 0.0000
 note: 204000 lead line 7 organ  60.00 0.250 s level 0.80 sounded true
 peak: 4.2 answer 0.0000 0.0000
@@ -390,18 +452,21 @@ peak: 4.2 kick 0.0238 0.0238
 peak: 4.2 lead 0.6928 0.6928
 peak: 4.2 mine 0.0000 0.0000
 peak: 4.2 odd 0.0000 0.0000
+peak: 4.2 out 0.0000 0.0000
 peak: 4.2 wet 0.0000 0.0000
 peak: 4.3 answer 0.0000 0.0000
 peak: 4.3 kick 0.0000 0.0000
 peak: 4.3 lead 0.6928 0.6928
 peak: 4.3 mine 0.0000 0.0000
 peak: 4.3 odd 0.0000 0.0000
+peak: 4.3 out 0.0000 0.0000
 peak: 4.3 wet 0.0000 0.0000
 peak: 4.4 answer 0.0000 0.0000
 peak: 4.4 kick 0.0000 0.0000
 peak: 4.4 lead 0.6928 0.6928
 peak: 4.4 mine 0.0000 0.0000
 peak: 4.4 odd 0.0000 0.0000
+peak: 4.4 out 0.0000 0.0000
 peak: 4.4 wet 0.0000 0.0000
 note: 216000 lead line 9 bell  67.00 0.500 s level 0.60 sounded true
 note: 216000 kick line 13 thud thud 0.00 0.000 s level 0.90 sounded true
@@ -411,33 +476,39 @@ peak: 4.5 kick 0.6682 0.6682
 peak: 4.5 lead 1.0933 0.8234
 peak: 4.5 mine 0.0000 0.0000
 peak: 4.5 odd 0.0000 0.0000
+peak: 4.5 out 0.0000 0.0000
 peak: 4.5 wet 0.4329 0.4329
 peak: 4.6 answer 0.0000 0.0000
 peak: 4.6 kick 0.1262 0.1262
 peak: 4.6 lead 0.1909 0.0954
 peak: 4.6 mine 0.0000 0.0000
 peak: 4.6 odd 0.0000 0.0000
+peak: 4.6 out 0.0000 0.0000
 peak: 4.6 wet 0.2031 0.2031
 peak: 4.7 answer 0.0000 0.0000
 peak: 4.7 kick 0.0238 0.0238
 peak: 4.7 lead 0.0860 0.0430
 peak: 4.7 mine 0.0000 0.0000
 peak: 4.7 odd 0.0000 0.0000
+peak: 4.7 out 0.0000 0.0000
 peak: 4.7 wet 0.4246 0.4246
 peak: 4.8 answer 0.0000 0.0000
 peak: 4.8 kick 0.0000 0.0000
 peak: 4.8 lead 0.1274 0.0637
 peak: 4.8 mine 0.0000 0.0000
 peak: 4.8 odd 0.0000 0.0000
+peak: 4.8 out 0.0000 0.0000
 peak: 4.8 wet 0.4330 0.4330
 peak: 4.9 answer 0.0000 0.0000
 peak: 4.9 kick 0.0000 0.0000
 peak: 4.9 lead 0.1263 0.0632
 peak: 4.9 mine 0.0000 0.0000
 peak: 4.9 odd 0.0000 0.0000
+peak: 4.9 out 0.0000 0.0000
 peak: 4.9 wet 0.4023 0.4023
-said: {"at":0,"kind":"mistake","line":35,"text":"there is no sample called nothing"}
-said: {"at":0,"kind":"mistake","line":36,"text":"there is no voice called nobody"}
+said: {"at":0,"kind":"mistake","line":41,"text":"there is no sample called nothing"}
+said: {"at":0,"kind":"mistake","line":42,"text":"there is no voice called nobody"}
+said: {"at":0,"kind":"said","text":"the MIDI and OSC that the set sends go out only as it is played live, and not from here"}
 effects: ["test_gain","test_key"]
 test_gain, hz 250: [0.5,[0.2,-0.1,0.05,0],0.5]
 test_gain, gain 2: [0.5,[1.6,-0.8,0.4,0],4]

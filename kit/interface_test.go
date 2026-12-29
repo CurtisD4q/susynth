@@ -38,9 +38,9 @@ const frozenIn = "testdata/interface-1"
 
 // frozen are the sums of those files.
 var frozen = map[string]string{
-	"shape-1.txt": "6478e4add4ccd8e2afef85928cad845b51fc6de4d7229177ddfd50a68832ab50",
-	"lines-1.txt": "7ce3b68948c0c891b94047e9e7aa7d9bd09c009721f99b9be39b0c2d1966fa5e",
-	"words-1.txt": "4092bfa827307159ffba11925db534d95492b5b7d28a57b246c8f985d737e307",
+	"shape-1.txt": "657808e9e7711e751851e2586773c450832536a1a75fb91d8d78eda00f9029e2",
+	"lines-1.txt": "f3a70236f942a14de2bdc17bdb8aeb5026843be87c651fac39b3dd5b34a88e73",
+	"words-1.txt": "a1f3661236c7a9d1399967d4c834222c4bf6f20409c87a085e6f277a05eceb7d",
 }
 
 // crossing are the values that cross, by what they are called there. Of a question and

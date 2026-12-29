@@ -24,6 +24,7 @@ answer.given ptr, omitempty
 answer.given.events slice, omitempty
 answer.given.events[].at float64
 answer.given.events[].beats float64, omitempty
+answer.given.events[].bytes slice, omitempty
 answer.given.events[].drum string, omitempty
 answer.given.events[].from int, omitempty
 answer.given.events[].id int64, omitempty
@@ -39,9 +40,14 @@ answer.given.events[].options[].type string, omitempty
 answer.given.events[].options[].value float64
 answer.given.events[].part string, omitempty
 answer.given.events[].pitch float64, omitempty
+answer.given.events[].port string, omitempty
 answer.given.events[].tempo float64, omitempty
 answer.given.events[].text string, omitempty
 answer.given.events[].to int, omitempty
+answer.given.events[].values slice, omitempty
+answer.given.events[].values[].number float64, omitempty
+answer.given.events[].values[].text string, omitempty
+answer.given.events[].values[].type string, omitempty
 answer.given.events[].voice string, omitempty
 answer.given.up_to float64
 answer.interface int, omitempty
@@ -91,6 +97,7 @@ question.play.came.number int, omitempty
 question.play.came.values slice, omitempty
 question.play.came.values[].number float64, omitempty
 question.play.came.values[].text string, omitempty
+question.play.came.values[].type string, omitempty
 question.play.most int, omitempty
 question.play.run ptr, omitempty
 question.play.run.afresh bool, omitempty
@@ -106,6 +113,7 @@ voices: names.voices slice, omitempty
 voices: notes.notes slice, omitempty
 voices: notes.notes[].at float64
 voices: notes.notes[].beats float64, omitempty
+voices: notes.notes[].bytes slice, omitempty
 voices: notes.notes[].drum string, omitempty
 voices: notes.notes[].from int, omitempty
 voices: notes.notes[].id int64, omitempty
@@ -122,9 +130,14 @@ voices: notes.notes[].options[].value float64
 voices: notes.notes[].own bool, omitempty
 voices: notes.notes[].part string, omitempty
 voices: notes.notes[].pitch float64, omitempty
+voices: notes.notes[].port string, omitempty
 voices: notes.notes[].slot int
 voices: notes.notes[].tempo float64, omitempty
 voices: notes.notes[].text string, omitempty
 voices: notes.notes[].to int, omitempty
+voices: notes.notes[].values slice, omitempty
+voices: notes.notes[].values[].number float64, omitempty
+voices: notes.notes[].values[].text string, omitempty
+voices: notes.notes[].values[].type string, omitempty
 voices: notes.notes[].voice string, omitempty
 voices: notes.up_to float64

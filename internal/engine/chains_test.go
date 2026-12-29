@@ -10,6 +10,7 @@ import (
 	"github.com/CurtisD4q/susynth/internal/plugin"
 	"github.com/CurtisD4q/susynth/internal/synth"
 	"github.com/CurtisD4q/susynth/internal/synth/sfztest"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // toneFeed plays one chain: a steady value, so levels are easy to read.
@@ -597,5 +598,49 @@ func TestANoteThatIsSoundedIsNotPlayedTwice(t *testing.T) {
 	}
 	if lo, hi := loudest(false, 0.01); hi > own+0.02 || hi < own-0.005 || lo < own-0.02 {
 		t.Errorf("a soft sample turned the chain's own sound: from %v to %v, and it is %v", lo, hi, own)
+	}
+}
+
+// sentFeed is a chain that sends a message, and ends a note, in each block.
+type sentFeed struct{ toneFeed }
+
+func (f *sentFeed) Sent() []ChainSent {
+	return []ChainSent{
+		{Chain: "a", Frame: 10, Event: lang.Event{Kind: lang.EventOSC, Text: "/a"}},
+		{Chain: "a", Frame: 20, Event: lang.Event{Kind: lang.EventMIDI, Bytes: []int{0x80, 60, 0}}},
+	}
+}
+
+// What a chain sends goes to the outputs at the moment it is heard. Muted, a chain sends the ends of its notes alone;
+// and a render, which has no clock, sends nothing.
+func TestAChainSendsAtItsMoment(t *testing.T) {
+	for _, c := range []struct {
+		live, mute bool
+		want       int
+	}{{true, false, 2}, {true, true, 1}, {false, false, 0}} {
+		e := New()
+		rec := &recorder{}
+		e.SetOutputs([]Output{rec})
+		e.SetChains(&sentFeed{toneFeed{names: []string{"a"}, level: 0.1}})
+		begun := time.Now()
+		if c.live {
+			e.wallBegin = begun
+		}
+		e.Play()
+		e.Render(480)
+		if c.mute {
+			e.track("a").mute = true
+		}
+		rec.evs = nil
+		e.Render(480)
+		var got []time.Duration
+		for _, ev := range rec.evs {
+			if ev.Kind == KindSent {
+				got = append(got, ev.At.Sub(begun)-e.heardDelay())
+			}
+		}
+		if len(got) != c.want || len(got) > 0 && got[len(got)-1].Round(time.Microsecond) != (500*time.Second/SampleRate).Round(time.Microsecond) {
+			t.Errorf("%+v: sent at %v", c, got)
+		}
 	}
 }

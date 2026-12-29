@@ -99,6 +99,12 @@ const (
 	EventEffect    = "effect"     // an effect opens (Voice is its name): notes play into it by its ID
 	EventEffectEnd = "effect-end" // no more plays into the effect ID. It rings on
 	EventChange    = "change"     // Options of the note or the effect ID change, from now on
+
+	// What the code sends out of the program (sent.go has what each may hold). The
+	// program sends it at the moment that what sounds at At is heard, or does not: a set
+	// may be somebody else's, and the person playing says where it may go.
+	EventMIDI = "midi" // Bytes, a message to a MIDI device
+	EventOSC  = "osc"  // Values, to the OSC address Text
 )
 
 // Slide ends the name of an option that says over how many seconds the option
@@ -144,7 +150,13 @@ type Event struct {
 	Tempo float64 `json:"tempo,omitempty"`
 	Beats float64 `json:"beats,omitempty"`
 
-	Text string `json:"text,omitempty"` // what was said, or went wrong
+	Text string `json:"text,omitempty"` // what was said, or went wrong, or an OSC address
+
+	// Port is where the code would have what it sends go: a MIDI port by its name, or
+	// for OSC a "host:port" ("": it does not say). It is a wish, and the program decides.
+	Port   string  `json:"port,omitempty"`
+	Bytes  []int   `json:"bytes,omitempty"`  // one whole MIDI message, the status first
+	Values []Value `json:"values,omitempty"` // the arguments of an OSC message
 }
 
 // Option is what the code gives a note by name: a number (cutoff 80), or a text
@@ -188,8 +200,18 @@ type Came struct {
 	Level   float64 `json:"level,omitempty"`
 }
 
-// Value is a number, or a text where Text is not "".
+// Value is a number, or a text where Text is not "", but where Type says what it is.
 type Value struct {
 	Number float64 `json:"number,omitempty"`
 	Text   string  `json:"text,omitempty"`
+	Type   string  `json:"type,omitempty"` // "", or one of these
 }
+
+// The Types of a Value. A program that does not know the Type of one leaves out the whole
+// event, and never reads it as a number.
+const (
+	ValueInt   = "int"   // Number, which is whole
+	ValueText  = "text"  // Text, though it may be ""
+	ValueTrue  = "true"  // neither
+	ValueFalse = "false" // neither
+)

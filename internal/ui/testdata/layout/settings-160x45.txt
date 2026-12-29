@@ -15,6 +15,7 @@
     OSC → SuperDirt                                                                                                                                    ‹ off ›
     OSC address                                                                                                                                          ‹ — ›
     OSC in                                                                                                                                             ‹ off ›
+    OSC from sets                                                                                                                       ‹ this computer only ›
     MIDI output                                                                                                                                        ‹ off ›
     MIDI clock                                                                                                                                         ‹ off ›
     MIDI input                                                                                                                                         ‹ off ›
@@ -30,7 +31,6 @@
     Play page                                                                                                                              ‹ code and a tool ›
     Mouse                                                                                                                                               ‹ on ›
     Viewer terminal                                                                                                                       ‹ auto: none found ›
-
 
 
 
