@@ -136,6 +136,20 @@ type Conductor interface {
 	Expands(code string) bool
 }
 
+// Turner is a Conductor that can have a set's parts begin part-way through
+// what they play: those of a set going out begin anew under other names
+// (WithOld), and are to go on from where they were.
+type Turner interface {
+	// Turned is code, which is p as its engines are given it (Variant),
+	// with the notes of each of parts written so that it begins on beats on
+	// from its first, round and round. turned are the heard parts whose
+	// Steps are so moved, and by how much of the time their notes take to
+	// come round: a step at At is then at At - by, in 0 up to 1. A part
+	// that p has begin where it is due already, or that cannot be turned,
+	// is left as it is.
+	Turned(p Readied, code string, parts []string, on []float64) (out string, turned []string, by []float64)
+}
+
 // Expander runs what code carries that is run before the code is read
 // (in Glicol, JavaScript). A module may keep it in a file of its own
 // (the role "expander"), which is loaded only for a set that has any.

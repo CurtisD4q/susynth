@@ -262,6 +262,24 @@ func (c conductor) WithOld(code, old string, oldBPM float64) string {
 	return c.code(modwire.Question{Ask: modwire.AskWithOld, Code: code, Conduct: &modwire.Conduct{Old: old, BPM: oldBPM}}, code)
 }
 
+// turner is a reader that says it can turn a set's parts (lang.Turner).
+type turner struct{ *Reader }
+
+func (t turner) Turned(p lang.Readied, code string, parts []string, on []float64) (string, []string, []float64) {
+	got, err := t.ask(modwire.Question{Ask: modwire.AskTurned, Code: code, Names: parts, Conduct: &modwire.Conduct{Readied: &p, On: on}})
+	by := conduct(got).By
+	out, ok := played(got.Text)
+	if err != nil || !ok || out == "" || len(got.Names) != len(by) || len(by) > maxParts {
+		return code, nil, nil
+	}
+	for i, n := range got.Names {
+		if plainText(n) != n || !upTo(by[i], 0, 1) {
+			return code, nil, nil
+		}
+	}
+	return out, got.Names, by
+}
+
 func (c conductor) OldNames(heard []string) []string {
 	got, err := c.again(modwire.Question{Ask: modwire.AskOldNames, Names: heard})
 	if err != nil || len(got.Names) != len(heard) {

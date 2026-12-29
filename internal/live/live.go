@@ -1074,6 +1074,11 @@ func (s *Seq) runHeld(id, set int, code string) {
 	s.mu.Unlock()
 	parts := s.share(id, set, played, samples, was)
 	s.feed.ofSet(set)
+	var names []string
+	for _, p := range s.in().songOf(alone).Parts {
+		names = append(names, p.Name)
+	}
+	s.feed.setChains(names)
 	if !retimed {
 		s.feed.setCodeRenaming(s.besideOld(scored), parts, samples, rename, id, back)
 	} else { // another time: Glicol begins afresh on a bar line of it
@@ -1197,6 +1202,17 @@ func (s *Seq) mixedOut(old string, bpm, at float64) *mixedOut {
 	none := s.in().Rescore("", "", 0, bpm, at, nil, at) // no chain of it goes on: each begins on at
 	scored := s.in().Rescore(old, section, key, bpm, from, none, at)
 	out := &mixedOut{of: old, at: at, code: s.in().Variant(old, scored, key, bpm, nil, 0), scored: scored}
+	if g != nil { // a loop longer than a bar goes on from where it is
+		on := s.feed.playedOn(s.Eng.SampleAtBeat(at))
+		for name, beats := range on {
+			// a chain begins on a block of Glicol's, a little before its bar
+			// line, and so will the new ones
+			if bars := math.Round(beats / s.Eng.Bar()); math.Abs(beats-bars*s.Eng.Bar()) < 0.04 {
+				on[name] = bars * s.Eng.Bar()
+			}
+		}
+		out.code, out.by = s.in().Turned(scored, out.code, on)
+	}
 	s.mu.Lock()
 	s.mixOut = out
 	s.mu.Unlock()
@@ -1208,6 +1224,7 @@ type mixedOut struct {
 	at     float64 // the beat its chains begin on
 	code   string
 	scored runner.Prepared
+	by     map[string]float64 // how far round each heard part is turned
 }
 
 // besideOld is p, code with a set going out in it, with what that set says
@@ -1220,7 +1237,7 @@ func (s *Seq) besideOld(p runner.Prepared) runner.Prepared {
 	if s.mixOld == "" || s.mixOut == nil {
 		return p
 	}
-	return &withSteps{p, s.mixOut.scored, s.in()}
+	return &withSteps{p, s.mixOut.scored, s.in(), s.mixOut.by}
 }
 
 // withSteps is a set that plays beside one going out, old.
@@ -1228,6 +1245,7 @@ type withSteps struct {
 	runner.Prepared
 	old runner.Prepared
 	in  language
+	by  map[string]float64 // how far round each of old's parts is turned (mixedOut)
 }
 
 func (p *withSteps) Steps(bpm float64) map[string]lang.Steps {
@@ -1242,6 +1260,10 @@ func (p *withSteps) Steps(bpm float64) map[string]lang.Steps {
 		st.Steps = slices.Clone(st.Steps)
 		for i := range st.Steps {
 			st.Steps[i].Span = is.Name // it is not where it was written
+			if by := p.by[was]; by > 0 {
+				at := st.Steps[i].At - by
+				st.Steps[i].At = at - math.Floor(at)
+			}
 		}
 		out[now] = st
 	}

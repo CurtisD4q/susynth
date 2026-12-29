@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CurtisD4q/susynth/internal/chosen"
 	"github.com/CurtisD4q/susynth/internal/engine"
+	"github.com/CurtisD4q/susynth/kit/lang"
 )
 
 // notesPlayed is what each chain plays from beat from to beat to: a line a
@@ -77,6 +79,7 @@ func TestASetMixedOutKeepsItsNotes(t *testing.T) {
 		on        string // when changes are heard, "": on the bar
 		in        string // the set mixed in, "": one of no notes
 		do        map[float64]func(*Seq)
+		turns     bool // it needs a module that can turn a loop (lang.Turner)
 	}{
 		{name: "no song", old: "// bpm 120" + lead},
 		{name: "levels and lengths", old: "// bpm 120\n// lead vel 100 50\n// lead len 0.5 0.25" + lead},
@@ -104,10 +107,22 @@ func TestASetMixedOutKeepsItsNotes(t *testing.T) {
 			in: "// bpm 120\n~m1: sig 0\nnew: mix ~m.."},
 		{name: "letters it picks from, beside a song in another key", old: "// bpm 120\nlead: seq ~m ~m >> sawsynth 0.01 0.1\n~m: choose 60",
 			in: "// bpm 120\n// section x 60 bars: all\n// x key +7\nnew: sig 0"},
+		{turns: true, name: "a loop of two bars", old: "// bpm 120\npad: speed 0.5 >> seq 48 _ 55 60 >> sawsynth 0.01 0.1"},
+		{turns: true, name: "a loop of four bars, mixed out inside a word, with levels", old: "// bpm 120\n// pad vel 100 50 80\n// pad len 0.5 0.25\npad: speed 0.25 >> seq 48 50 55 _ 60 62 _ 65_67 70 >> sawsynth 0.01 0.1"},
+		{turns: true, name: "a loop of two bars, in a section with a key and a swing", old: song + "// b key +3\n// swing 66\npad: speed 0.5 >> seq 48 _ 55 60 48 50 _ 60 62 _ 65 67 48 _ 55 60 >> sawsynth 0.01 0.1"},
+		{turns: true, name: "a loop of two bars in a chain not heard by itself", old: "// bpm 120\n~a: speed 0.5 >> seq 48 50 55 60 >> sawsynth 0.01 0.1\npad: mix ~a >> mul 0.5"},
+		{turns: true, name: "loops beside chords of more than a bar", old: "// bpm 120\n// chords C | F | G | Am\n// pad follows chords\nbass: speed 0.25 >> seq 36 38 40 41 43 45 47 48 >> sawsynth 0.01 0.1" + pad},
+		{name: "a loop that began when it was added", old: "// bpm 120\nkick: seq 60 >> bd 0.1",
+			do: map[float64]func(*Seq){2: func(s *Seq) {
+				s.Run("// bpm 120\nkick: seq 60 >> bd 0.1\npad: speed 0.5 >> seq 48 _ 55 60 >> sawsynth 0.01 0.1", 0)
+			}}},
 		{name: "run again in another key", old: song + "// b key +3" + lead,
 			do: map[float64]func(*Seq){6: func(s *Seq) { s.Run(song+"// b key +5"+lead, 0) }}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			if _, can := lang.As[lang.Turner](chosen.Reader()); c.turns && !can {
+				t.Skip("the Glicol module the tests are run with begins such a loop from its top")
+			}
 			on, in, bar := c.on, c.in, 4.0
 			if on == "" {
 				on = OnBar

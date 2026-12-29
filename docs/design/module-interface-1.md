@@ -189,6 +189,7 @@ fetch the modules at pinned commits.
 | --- | --- |
 | `internal/glicolvm`, `modengine` | the engine's calls, all `gl_…` |
 | `lang.Conductor`, `Readied`, `Steps.Fresh` | how susynth changes a set in Glicol's engine: two sets in one code, engines side by side, code tried first |
+| `lang.Turner` | the loops of a set in Glicol, written from where they are as it is mixed out |
 | `lang.Expander` | JavaScript in a set |
 | `lang.SiteWriter` | glicol.org |
 | `lang.Sender` | "a part's node and the node's number" |
