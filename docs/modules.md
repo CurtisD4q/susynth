@@ -298,7 +298,7 @@ susynth modules check knock two.knock
 
 ```
 added knock 0.1.0 (.knock) to /home/you/.local/share/susynth/modules/knock
-susynth reads .taps sets from now on, and plays them if the language gives their notes
+susynth reads .knock sets from now on, and plays them if the language gives their notes
 
 knock 1: a language of notes, files .knock, comments #, a part is a door
 its reader reads a set; it knows 2 words
